@@ -414,6 +414,8 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
         <tr><td><kbd>1</kbd></td><td>Ferramenta Desenhar</td></tr>
         <tr><td><kbd>2</kbd></td><td>Ferramenta Apagar</td></tr>
         <tr><td><kbd>3</kbd></td><td>Ferramenta Selecionar</td></tr>
+        <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Subir / descer 1 semitom</td></tr>
+        <tr><td><kbd>Shift</kbd>+<kbd>↑↓</kbd></td><td>Subir / descer 1 oitava</td></tr>
         <tr><td><kbd>Del</kbd></td><td>Apagar notas selecionadas</td></tr>
         <tr><td><kbd>A</kbd>-<kbd>L</kbd></td><td>Tocar notas brancas</td></tr>
         <tr><td><kbd>W</kbd>-<kbd>P</kbd></td><td>Tocar notas pretas</td></tr>
@@ -800,12 +802,7 @@ gridCanvas.addEventListener('mousedown', e => {
         selectedNotes.clear();
         selectedNotes.add(hit.id);
       }
-      if (!isNoteInLayout(hit.midi)) {
-        const nearest = findNearestMapped(hit.midi);
-        if (nearest !== null) showSuggestion(hit, nearest);
-      } else {
-        hideSuggestion();
-      }
+      showNoteControls(hit);
     } else {
       if (!e.shiftKey) selectedNotes.clear();
       hideSuggestion();
@@ -838,6 +835,12 @@ document.addEventListener('keydown', e => {
   if (e.key === '1') { toolSelect.value = 'draw'; toolSelect.dispatchEvent(new Event('change')); return; }
   if (e.key === '2') { toolSelect.value = 'erase'; toolSelect.dispatchEvent(new Event('change')); return; }
   if (e.key === '3') { toolSelect.value = 'select'; toolSelect.dispatchEvent(new Event('change')); return; }
+  if (e.key === 'ArrowUp' && selectedNotes.size > 0) {
+    e.preventDefault(); shiftSelectedNotes(e.shiftKey ? 12 : 1); return;
+  }
+  if (e.key === 'ArrowDown' && selectedNotes.size > 0) {
+    e.preventDefault(); shiftSelectedNotes(e.shiftKey ? -12 : -1); return;
+  }
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNotes.size > 0) {
     saveUndo();
     notes = notes.filter(n => !selectedNotes.has(n.id));
@@ -1142,43 +1145,78 @@ document.getElementById('layout-reset').onclick = () => {
   refreshAfterLayoutChange();
 };
 
-// Suggestion tooltip
+// Note controls tooltip
 const suggestionDiv = document.createElement('div');
 suggestionDiv.id = 'note-suggestion';
-suggestionDiv.style.cssText = 'display:none;position:absolute;z-index:100;background:#1a1a2e;border:2px solid #f59e0b;border-radius:8px;padding:10px 14px;color:#e8e8f0;font-family:Inter,sans-serif;font-size:12px;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,0.5);max-width:260px;';
+suggestionDiv.style.cssText = 'display:none;position:absolute;z-index:100;background:#1a1a2e;border:2px solid var(--accent);border-radius:8px;padding:10px 14px;color:#e8e8f0;font-family:Inter,sans-serif;font-size:12px;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,0.5);max-width:280px;';
 gridWrap.appendChild(suggestionDiv);
 
 let suggestionTarget = null;
 
-function showSuggestion(note, nearestMidi) {
-  suggestionTarget = { noteId: note.id, nearestMidi };
+function shiftSelectedNotes(semitones) {
+  if (selectedNotes.size === 0) return;
+  saveUndo();
+  for (const n of notes) {
+    if (selectedNotes.has(n.id)) {
+      const newMidi = n.midi + semitones;
+      if (newMidi >= MIN_MIDI && newMidi <= MAX_MIDI) n.midi = newMidi;
+    }
+  }
+  const first = notes.find(n => selectedNotes.has(n.id));
+  if (first) playNotePreview(first.midi, 0.15);
+  drawGrid(); drawLabels();
+  if (first) showNoteControls(first);
+}
+
+function showNoteControls(note) {
+  suggestionTarget = { noteId: note.id };
+  const outOfRange = !isNoteInLayout(note.midi);
+  const nearest = outOfRange ? findNearestMapped(note.midi) : null;
   const inst = GAME_INSTRUMENTS[activeGameInstrument];
-  const keyLabel = inst ? inst.keys[nearestMidi] : '';
-  const diff = nearestMidi - note.midi;
-  const dir = diff > 0 ? `${diff} semiton${diff>1?'s':''} acima` : `${Math.abs(diff)} semiton${Math.abs(diff)>1?'s':''} abaixo`;
+  const keyLabel = inst && inst.keys[note.midi] ? ` (tecla ${inst.keys[note.midi]})` : '';
 
-  suggestionDiv.innerHTML = `
-    <div style="color:#f59e0b;font-weight:600;margin-bottom:4px">⚠ Nota fora do layout</div>
-    <div style="margin-bottom:6px"><strong>${midiToName(note.midi)}</strong> não existe no teclado do jogo</div>
-    <div style="margin-bottom:8px">Sugestão: <strong style="color:#22c55e">${midiToName(nearestMidi)}</strong> (tecla <kbd style="background:#0f3460;padding:1px 5px;border-radius:3px;font-family:JetBrains Mono,monospace">${keyLabel}</kbd>) — ${dir}</div>
-    <div style="display:flex;gap:6px">
-      <button onclick="applySuggestion()" style="flex:1;background:#22c55e;color:#000;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">✓ Substituir</button>
-      <button onclick="applySuggestionAll()" style="flex:1;background:#3b82f6;color:#fff;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">✓ Todas iguais</button>
-      <button onclick="previewSuggestion()" style="flex:1;background:#0f3460;color:#e8e8f0;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">♪ Ouvir</button>
-    </div>
-  `;
+  let html = `<div style="font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px">
+    🎵 <strong>${midiToName(note.midi)}</strong>${keyLabel}
+    <span style="color:var(--text-muted);font-size:11px">MIDI ${note.midi}</span>
+  </div>`;
 
+  html += `<div style="display:flex;gap:6px;margin-bottom:8px">
+    <button onclick="shiftSelectedNotes(-12)" style="flex:1;background:var(--bg-panel);color:var(--text);border:1px solid var(--grid-beat);border-radius:5px;padding:6px;cursor:pointer;font-size:11px;font-weight:600" title="Descer 1 oitava">⬇ -8va</button>
+    <button onclick="shiftSelectedNotes(-1)" style="flex:1;background:var(--bg-panel);color:var(--text);border:1px solid var(--grid-beat);border-radius:5px;padding:6px;cursor:pointer;font-size:11px;font-weight:600" title="Descer 1 semitom (↓)">▼ -1</button>
+    <button onclick="shiftSelectedNotes(1)" style="flex:1;background:var(--bg-panel);color:var(--text);border:1px solid var(--grid-beat);border-radius:5px;padding:6px;cursor:pointer;font-size:11px;font-weight:600" title="Subir 1 semitom (↑)">▲ +1</button>
+    <button onclick="shiftSelectedNotes(12)" style="flex:1;background:var(--bg-panel);color:var(--text);border:1px solid var(--grid-beat);border-radius:5px;padding:6px;cursor:pointer;font-size:11px;font-weight:600" title="Subir 1 oitava">⬆ +8va</button>
+  </div>`;
+  html += `<div style="color:var(--text-muted);font-size:10px;margin-bottom:4px">Atalho: ↑↓ = semitom | Shift+↑↓ = oitava</div>`;
+
+  if (outOfRange && nearest !== null) {
+    suggestionTarget.nearestMidi = nearest;
+    const nKeyLabel = inst ? inst.keys[nearest] : '';
+    const diff = nearest - note.midi;
+    const dir = diff > 0 ? `${diff} semitom acima` : `${Math.abs(diff)} semitom abaixo`;
+    html += `<div style="border-top:1px solid var(--grid-beat);padding-top:8px;margin-top:4px">
+      <div style="color:#f59e0b;font-weight:600;margin-bottom:4px">⚠ Fora do layout</div>
+      <div style="margin-bottom:6px">Sugestão: <strong style="color:#22c55e">${midiToName(nearest)}</strong> (tecla <kbd style="background:#0f3460;padding:1px 5px;border-radius:3px;font-family:JetBrains Mono,monospace">${nKeyLabel}</kbd>) — ${dir}</div>
+      <div style="display:flex;gap:6px">
+        <button onclick="applySuggestion()" style="flex:1;background:#22c55e;color:#000;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">✓ Substituir</button>
+        <button onclick="applySuggestionAll()" style="flex:1;background:#3b82f6;color:#fff;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">✓ Todas iguais</button>
+        <button onclick="previewSuggestion()" style="flex:1;background:#0f3460;color:#e8e8f0;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">♪ Ouvir</button>
+      </div>
+    </div>`;
+  }
+
+  suggestionDiv.innerHTML = html;
+  suggestionDiv.style.borderColor = outOfRange ? '#f59e0b' : 'var(--accent)';
   const noteY = midiToRow(note.midi) * NOTE_H;
   const noteX = tickToPx(note.start) + tickToPx(note.duration) + 8;
   suggestionDiv.style.display = 'block';
   suggestionDiv.style.left = noteX + 'px';
-  suggestionDiv.style.top = Math.max(0, noteY - 20) + 'px';
+  suggestionDiv.style.top = Math.max(0, noteY - 40) + 'px';
 }
 
 function hideSuggestion() { suggestionDiv.style.display = 'none'; suggestionTarget = null; }
 
 function applySuggestion() {
-  if (!suggestionTarget) return;
+  if (!suggestionTarget || !suggestionTarget.nearestMidi) return;
   saveUndo();
   const n = notes.find(n => n.id === suggestionTarget.noteId);
   if (n) { n.midi = suggestionTarget.nearestMidi; playNotePreview(n.midi, 0.25); drawGrid(); drawLabels(); }
@@ -1186,7 +1224,7 @@ function applySuggestion() {
 }
 
 function applySuggestionAll() {
-  if (!suggestionTarget) return;
+  if (!suggestionTarget || !suggestionTarget.nearestMidi) return;
   saveUndo();
   const original = notes.find(n => n.id === suggestionTarget.noteId);
   if (!original) return;
@@ -1198,7 +1236,7 @@ function applySuggestionAll() {
 }
 
 function previewSuggestion() {
-  if (!suggestionTarget) return;
+  if (!suggestionTarget || !suggestionTarget.nearestMidi) return;
   playNotePreview(suggestionTarget.nearestMidi, 0.4);
 }
 
