@@ -14,8 +14,39 @@ public static class Program
 
         if (args.Length == 0)
         {
-            PrintUsage();
-            return 1;
+            // Scan current directory + subdirectories for .mid files
+            var found = Directory.GetFiles(".", "*.mid", SearchOption.AllDirectories)
+                .OrderBy(f => f).ToList();
+
+            if (found.Count == 0)
+            {
+                PrintUsage();
+                System.Console.WriteLine("  Nenhum arquivo .mid encontrado na pasta atual.\n");
+                return 1;
+            }
+
+            System.Console.WriteLine($"  Arquivos MIDI encontrados ({found.Count}):\n");
+            for (int i = 0; i < found.Count; i++)
+                System.Console.WriteLine($"  {i + 1}) {found[i][2..]}");  // remove "./"
+
+            if (found.Count > 1)
+                System.Console.WriteLine($"  0) Tocar todas");
+
+            System.Console.Write($"\n  Escolha o arquivo (1-{found.Count}{(found.Count > 1 ? ", 0=todas" : "")}): ");
+            var fileInput = System.Console.ReadLine()?.Trim();
+
+            if (!int.TryParse(fileInput, out int fileChoice) || fileChoice < 0 || fileChoice > found.Count)
+            {
+                System.Console.Error.WriteLine("  Opção inválida.");
+                return 1;
+            }
+
+            if (fileChoice == 0 && found.Count > 1)
+                args = [.. found];  // pass all files as args → will be treated as playlist
+            else if (fileChoice == 0)
+                args = [found[0]];
+            else
+                args = [found[fileChoice - 1]];
         }
 
         // --make-sample
@@ -125,17 +156,19 @@ public static class Program
         }
 
         // Build playlist
-        var path = args[0];
-        List<string> playlist;
-        if (Directory.Exists(path))
-            playlist = Directory.GetFiles(path, "*.mid", SearchOption.TopDirectoryOnly)
-                .OrderBy(f => f).ToList();
-        else if (File.Exists(path))
-            playlist = [path];
-        else
+        List<string> playlist = [];
+        foreach (var arg in args)
         {
-            System.Console.Error.WriteLine($"Arquivo ou pasta não encontrado: {path}");
-            return 1;
+            if (arg.StartsWith("--")) continue;
+            if (Directory.Exists(arg))
+                playlist.AddRange(Directory.GetFiles(arg, "*.mid", SearchOption.TopDirectoryOnly).OrderBy(f => f));
+            else if (File.Exists(arg))
+                playlist.Add(arg);
+            else
+            {
+                System.Console.Error.WriteLine($"Arquivo ou pasta não encontrado: {arg}");
+                return 1;
+            }
         }
 
         if (playlist.Count == 0)
@@ -331,8 +364,13 @@ public static class Program
             }
         };
 
+        // Ask about loop
+        System.Console.Write("\n  Repetir em loop? (S/N, Enter=N): ");
+        var loopInput = System.Console.ReadLine()?.Trim();
+        controller.Loop = loopInput?.Equals("S", StringComparison.OrdinalIgnoreCase) == true;
+
         System.Console.WriteLine($"\nInstrumento: {instrumentOpts.Name}");
-        System.Console.WriteLine($"Playlist: {playlist.Count} arquivo(s)");
+        System.Console.WriteLine($"Playlist: {playlist.Count} arquivo(s){(controller.Loop ? " 🔁 Loop" : "")}");
         System.Console.WriteLine($"\nHotkeys: {hotkeyOpts.PlayPause}=Play/Pause | {hotkeyOpts.Stop}=Parar | {hotkeyOpts.Next}=Próxima");
         if (!isWindows)
             System.Console.WriteLine("(Use as teclas correspondentes no console)");
@@ -418,6 +456,7 @@ public static class Program
     {
         System.Console.WriteLine("""
         Uso:
+          Virtuoso                             Busca .mid na pasta atual
           Virtuoso <arquivo.mid | pasta>       Toca o arquivo ou playlist
           Virtuoso --list <arquivo.mid>        Lista as faixas do MIDI
           Virtuoso --make-sample [saida.mid]   Gera o MIDI de exemplo

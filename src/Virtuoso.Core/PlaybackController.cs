@@ -21,6 +21,7 @@ public class PlaybackController
     public PlaybackState State { get; private set; } = PlaybackState.Idle;
     public string? CurrentFile { get; private set; }
     public TimeSpan TotalDuration { get; private set; }
+    public bool Loop { get; set; }
     public TimeSpan CurrentTime => _stopwatch.Elapsed + _pauseOffset;
     public event Action<string>? Log;
     public event Action? PlaybackFinished;
@@ -107,6 +108,12 @@ public class PlaybackController
             _keySender.ReleaseAll();
             _stopwatch.Stop();
             Next();
+
+            if (Loop && State == PlaybackState.Idle && !ct.IsCancellationRequested)
+            {
+                Thread.Sleep(1000);
+                Play(ct);
+            }
         }
     }
 
@@ -143,13 +150,28 @@ public class PlaybackController
         {
             LoadTrack(_currentTrackIndex + 1);
             State = PlaybackState.Idle;
-            Log?.Invoke("Próxima música. Pressione Play para continuar.");
+            if (Loop)
+            {
+                Log?.Invoke("Próxima música (auto)...");
+            }
+            else
+            {
+                Log?.Invoke("Próxima música. Pressione Play para continuar.");
+            }
         }
         else
         {
+            LoadTrack(0);
             State = PlaybackState.Idle;
-            Log?.Invoke("Fim da playlist.");
-            PlaybackFinished?.Invoke();
+            if (Loop)
+            {
+                Log?.Invoke("Reiniciando playlist (loop)...");
+            }
+            else
+            {
+                Log?.Invoke("Fim da playlist. Pressione Play para repetir.");
+                PlaybackFinished?.Invoke();
+            }
         }
     }
 }
