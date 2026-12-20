@@ -72,7 +72,7 @@ public class PlaybackController
     {
         if (State == PlaybackState.Playing) return;
         State = PlaybackState.Playing;
-        _stopwatch.Restart();
+        _stopwatch.Restart();  // restarts from 0; _pauseOffset holds elapsed time before pause
 
         while (_eventIndex < _events.Count && !ct.IsCancellationRequested)
         {
@@ -110,21 +110,21 @@ public class PlaybackController
         }
     }
 
-    public void TogglePause()
+    public void Pause()
     {
-        if (State == PlaybackState.Playing)
-        {
-            State = PlaybackState.Paused;
-            _pauseOffset += _stopwatch.Elapsed;
-            _stopwatch.Stop();
-            _keySender.ReleaseAll();
-            Log?.Invoke("Pausado");
-        }
-        else if (State == PlaybackState.Paused)
-        {
-            State = PlaybackState.Playing;
-            Log?.Invoke("Retomando...");
-        }
+        if (State != PlaybackState.Playing) return;
+        State = PlaybackState.Paused;
+        _pauseOffset += _stopwatch.Elapsed;
+        _stopwatch.Stop();
+        _keySender.ReleaseAll();
+        Log?.Invoke("Pausado");
+    }
+
+    public void Resume()
+    {
+        if (State != PlaybackState.Paused) return;
+        Log?.Invoke("Retomando...");
+        // State stays Paused here — Play() will set it to Playing
     }
 
     public void Stop()

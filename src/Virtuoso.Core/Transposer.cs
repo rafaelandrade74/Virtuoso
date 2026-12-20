@@ -10,6 +10,8 @@ public class TransposeResult
     public double CoveragePercent { get; init; }
 }
 
+public record TransposeOption(int Semitones, double CoveragePercent, int MappedNotes);
+
 public static class Transposer
 {
     public static TransposeResult AutoTranspose(
@@ -62,28 +64,38 @@ public static class Transposer
 
     public static int FindBestTranspose(List<NoteInfo> notes, Dictionary<int, string> midiToKey)
     {
-        int bestShift = 0;
-        int bestCount = -1;
+        var options = GetTopTransposeOptions(notes, midiToKey, 1);
+        return options.Count > 0 ? options[0].Semitones : 0;
+    }
+
+    public static List<TransposeOption> GetTopTransposeOptions(
+        List<NoteInfo> notes, Dictionary<int, string> midiToKey, int count = 5)
+    {
+        if (notes.Count == 0)
+            return [new TransposeOption(0, 100.0, 0)];
+
+        var all = new List<TransposeOption>();
 
         for (int shift = -36; shift <= 36; shift++)
         {
-            int count = 0;
+            int mapped = 0;
             foreach (var note in notes)
             {
                 int shifted = note.MidiNote + shift;
                 shifted = FitToRange(shifted, midiToKey);
                 if (midiToKey.ContainsKey(shifted))
-                    count++;
+                    mapped++;
             }
 
-            if (count > bestCount || (count == bestCount && Math.Abs(shift) < Math.Abs(bestShift)))
-            {
-                bestCount = count;
-                bestShift = shift;
-            }
+            double pct = (double)mapped / notes.Count * 100;
+            all.Add(new TransposeOption(shift, pct, mapped));
         }
 
-        return bestShift;
+        return all
+            .OrderByDescending(o => o.CoveragePercent)
+            .ThenBy(o => Math.Abs(o.Semitones))
+            .Take(count)
+            .ToList();
     }
 
     private static int FitToRange(int midiNote, Dictionary<int, string> midiToKey)

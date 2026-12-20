@@ -37,10 +37,10 @@ public static class MidiReader
         return result.OrderBy(n => n.Start).ThenBy(n => n.MidiNote).ToList();
     }
 
-    public static List<(int Index, string Name, string Instrument, int NoteCount)> ListTracks(MidiFile midiFile)
+    public static List<(int Index, string Name, string Instrument, int NoteCount, bool IsDrums)> ListTracks(MidiFile midiFile)
     {
         var chunks = midiFile.GetTrackChunks().ToList();
-        var result = new List<(int, string, string, int)>();
+        var result = new List<(int, string, string, int, bool)>();
 
         for (int i = 0; i < chunks.Count; i++)
         {
@@ -50,8 +50,10 @@ public static class MidiReader
             string instrument = program != null
                 ? $"Program {program.ProgramNumber}"
                 : "(padrão)";
-            int noteCount = chunk.GetNotes().Count();
-            result.Add((i, name, instrument, noteCount));
+            var notes = chunk.GetNotes().ToList();
+            int noteCount = notes.Count;
+            bool isDrums = notes.Count > 0 && notes.All(n => n.Channel == 9);
+            result.Add((i, name, instrument, noteCount, isDrums));
         }
 
         return result;

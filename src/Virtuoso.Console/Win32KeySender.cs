@@ -28,7 +28,7 @@ public partial class Win32KeySender : IKeySender
         public INPUTUNION u;
     }
 
-    [StructLayout(LayoutKind.Explicit)]
+    [StructLayout(LayoutKind.Explicit, Size = 32)]
     private struct INPUTUNION
     {
         [FieldOffset(0)] public KEYBDINPUT ki;
@@ -119,17 +119,22 @@ public partial class Win32KeySender : IKeySender
     private static uint KeyToVk(string key)
     {
         if (key.Length == 1 && char.IsAsciiLetterUpper(key[0]))
-            return key[0]; // VK_A..VK_Z = 'A'..'Z'
+            return key[0];
 
-        return key.ToUpperInvariant() switch
+        return key switch
         {
             "D0" => 0x30, "D1" => 0x31, "D2" => 0x32, "D3" => 0x33, "D4" => 0x34,
             "D5" => 0x35, "D6" => 0x36, "D7" => 0x37, "D8" => 0x38, "D9" => 0x39,
             "F1" => 0x70, "F2" => 0x71, "F3" => 0x72, "F4" => 0x73, "F5" => 0x74,
             "F6" => 0x75, "F7" => 0x76, "F8" => 0x77, "F9" => 0x78, "F10" => 0x79,
             "F11" => 0x7A, "F12" => 0x7B,
-            "SPACE" => 0x20, "ENTER" => 0x0D, "TAB" => 0x09, "ESCAPE" => 0x1B,
-            "UP" => 0x26, "DOWN" => 0x28, "LEFT" => 0x25, "RIGHT" => 0x27,
+            "Space" or "SPACE" => 0x20, "Enter" or "ENTER" => 0x0D,
+            "Tab" or "TAB" => 0x09, "Escape" or "ESCAPE" => 0x1B,
+            "Up" or "UP" => 0x26, "Down" or "DOWN" => 0x28,
+            "Left" or "LEFT" => 0x25, "Right" or "RIGHT" => 0x27,
+            ";" => 0xBA, "=" => 0xBB, "," => 0xBC, "-" => 0xBD,
+            "." => 0xBE, "/" => 0xBF, "`" => 0xC0,
+            "[" => 0xDB, "\\" => 0xDC, "]" => 0xDD, "'" => 0xDE,
             _ => throw new ArgumentException($"Tecla desconhecida: {key}")
         };
     }
