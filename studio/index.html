@@ -803,22 +803,30 @@ document.addEventListener('keyup', e => { handlePianoKey(e, false); });
 
 let synth = null;
 let audioReady = false;
+let samplerReady = false;
+
+const PIANO_SAMPLES_URL = 'https://tonejs.github.io/audio/salamander/';
+const PIANO_NOTES = ['A0','C1','D#1','F#1','A1','C2','D#2','F#2','A2','C3','D#3','F#3','A3','C4','D#4','F#4','A4','C5','D#5','F#5','A5','C6','D#6','F#6','A6','C7','D#7','F#7','A7','C8'];
 
 async function ensureAudio() {
   if (audioReady) return;
   await Tone.start();
-  synth = new Tone.PolySynth(Tone.Synth, {
-    oscillator: { type: 'triangle' },
-    envelope: { attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.8 },
-    volume: -8
+  const sampleMap = {};
+  for (const n of PIANO_NOTES) sampleMap[n] = PIANO_SAMPLES_URL + n.replace('#','s') + '.mp3';
+  synth = new Tone.Sampler({
+    urls: sampleMap,
+    release: 1,
+    volume: -4,
+    onload: () => { samplerReady = true; }
   }).toDestination();
   audioReady = true;
 }
 
 function playNotePreview(midi, dur = 0.2) {
   ensureAudio().then(() => {
-    const freq = Tone.Frequency(midi, 'midi').toFrequency();
-    synth.triggerAttackRelease(freq, dur);
+    if (!samplerReady) return;
+    const note = Tone.Frequency(midi, 'midi').toNote();
+    synth.triggerAttackRelease(note, dur);
   });
 }
 
@@ -879,10 +887,10 @@ async function startPlay(fromTick = 0) {
     if (layoutMidis && !layoutMidis.has(n.midi)) continue;
     const startMs = Math.max(0, (n.start - fromTick) * msPerTick);
     const durSec = (n.duration * msPerTick) / 1000;
-    const freq = Tone.Frequency(n.midi, 'midi').toFrequency();
+    const note = Tone.Frequency(n.midi, 'midi').toNote();
     const timerId = setTimeout(() => {
       if (!isPlaying) return;
-      synth.triggerAttackRelease(freq, durSec);
+      if (samplerReady) synth.triggerAttackRelease(note, durSec);
     }, startMs);
     scheduledEvents.push(timerId);
   }
@@ -1201,17 +1209,18 @@ function buildPiano() {
 async function pianoKeyDown(midi, el) {
   if (activeKeys.has(midi)) return;
   await ensureAudio();
+  if (!samplerReady) return;
   el.classList.add('active');
-  const freq = Tone.Frequency(midi, 'midi').toFrequency();
-  synth.triggerAttack(freq);
+  const note = Tone.Frequency(midi, 'midi').toNote();
+  synth.triggerAttack(note);
   activeKeys.set(midi, el);
 }
 
 function pianoKeyUp(midi, el) {
   if (!activeKeys.has(midi)) return;
   el.classList.remove('active');
-  const freq = Tone.Frequency(midi, 'midi').toFrequency();
-  synth.triggerRelease(freq);
+  const note = Tone.Frequency(midi, 'midi').toNote();
+  synth.triggerRelease(note);
   activeKeys.delete(midi);
 }
 
