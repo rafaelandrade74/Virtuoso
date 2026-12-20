@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Virtuoso Studio</title>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -223,6 +223,49 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 #tutorial-close:hover { background: var(--accent-hover); }
 #btn-help {
   font-size: 16px; min-width: 32px; padding: 6px 8px;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+  #app {
+    grid-template-rows: auto 1fr 120px;
+  }
+  #toolbar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 4px;
+    max-height: 90px;
+    overflow-y: auto;
+    font-size: 11px;
+  }
+  #toolbar .logo { font-size: 13px; margin-right: 4px; }
+  #toolbar .sep { display: none; }
+  #toolbar button { padding: 5px 8px; font-size: 11px; }
+  #toolbar select { padding: 4px 4px; font-size: 11px; }
+  #toolbar label { font-size: 11px; }
+  #toolbar .transport button { font-size: 14px; padding: 5px 8px; min-width: 30px; }
+  #toolbar .info { font-size: 10px; }
+
+  #editor { grid-template-columns: 36px 1fr; }
+  #piano-labels canvas { width: 36px !important; }
+
+  .piano-key.white { width: 28px; height: 80px; font-size: 8px; }
+  .piano-key.black { width: 18px; height: 52px; font-size: 7px; margin-left: -9px; margin-right: -9px; }
+
+  #piano-controls { padding: 2px 8px; font-size: 10px; gap: 4px; }
+  #piano-controls span:last-child { display: none; }
+  #piano-wrap { padding: 0 8px 4px; }
+
+  #tutorial { padding: 20px; max-width: 95%; }
+  #tutorial h2 { font-size: 17px; }
+  .step { padding: 10px 12px; gap: 10px; }
+}
+
+@media (max-width: 480px) {
+  #toolbar .logo { display: none; }
+  #toolbar { gap: 3px; padding: 4px 6px; }
+  .piano-key.white { width: 24px; height: 70px; }
+  .piano-key.black { width: 16px; height: 46px; margin-left: -8px; margin-right: -8px; }
 }
 </style>
 </head>
@@ -467,7 +510,8 @@ function resize() {
   const totalW = Math.max(tickToPx(totalTicks), gridWrap.clientWidth);
   gridCanvas.width = totalW;
   gridCanvas.height = totalH;
-  labelCanvas.width = 48;
+  const labelW = window.innerWidth <= 768 ? 36 : 48;
+  labelCanvas.width = labelW;
   labelCanvas.height = totalH;
   playhead.style.height = totalH + 'px';
   drawLabels();
@@ -476,7 +520,7 @@ function resize() {
 
 function drawLabels() {
   const ctx = labelCtx;
-  const w = 48, h = TOTAL_NOTES * NOTE_H;
+  const w = labelCanvas.width, h = TOTAL_NOTES * NOTE_H;
   ctx.clearRect(0, 0, w, h);
 
   for (let i = 0; i < TOTAL_NOTES; i++) {
@@ -665,6 +709,22 @@ gridCanvas.addEventListener('mousemove', e => {
   drawGrid();
 });
 gridCanvas.addEventListener('mouseleave', () => { ghostNote = null; drawGrid(); });
+
+// Touch support for grid
+gridCanvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const touch = e.touches[0];
+  gridCanvas.dispatchEvent(new MouseEvent('mousedown', {
+    clientX: touch.clientX, clientY: touch.clientY
+  }));
+}, { passive: false });
+gridCanvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const touch = e.touches[0];
+  gridCanvas.dispatchEvent(new MouseEvent('mousemove', {
+    clientX: touch.clientX, clientY: touch.clientY
+  }));
+}, { passive: false });
 
 gridWrap.addEventListener('scroll', () => {
   document.getElementById('piano-labels').scrollTop = gridWrap.scrollTop;
