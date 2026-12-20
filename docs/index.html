@@ -299,6 +299,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
     <button id="btn-import">📂 Importar MIDI</button>
     <button id="btn-export">💾 Exportar MIDI</button>
     <button id="btn-undo" title="Desfazer (Ctrl+Z)">↩ Desfazer</button>
+    <button id="btn-clear-out" title="Remover notas fora do layout">🧹 Fora do range</button>
     <button id="btn-clear">🗑 Limpar</button>
     <div class="sep"></div>
     <label>🎮
@@ -1021,6 +1022,18 @@ document.getElementById('tool-select').onchange = e => {
   gridWrap.style.cursor = currentTool === 'draw' ? 'crosshair' : (currentTool === 'erase' ? 'not-allowed' : 'default');
 };
 document.getElementById('btn-undo').onclick = undo;
+document.getElementById('btn-clear-out').onclick = () => {
+  if (activeGameInstrument === 'none') return;
+  const inst = GAME_INSTRUMENTS[activeGameInstrument];
+  const mapped = new Set(Object.keys(inst.keys).map(Number));
+  const outCount = notes.filter(n => !mapped.has(n.midi)).length;
+  if (outCount === 0) return;
+  saveUndo();
+  notes = notes.filter(n => mapped.has(n.midi));
+  selectedNotes.clear();
+  hideSuggestion();
+  drawGrid();
+};
 document.getElementById('btn-clear').onclick = () => {
   saveUndo();
   notes = []; selectedNotes.clear(); nextId = 1;
