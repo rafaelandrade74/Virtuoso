@@ -306,6 +306,9 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
       </select>
     </label>
     <button id="btn-layout-config" title="Configurar Layout">⚙️</button>
+    <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="Salvar automaticamente no navegador">
+      <input type="checkbox" id="auto-save" checked style="accent-color:var(--accent)"> 💾 Auto
+    </label>
     <button id="btn-help" title="Tutorial">❓</button>
     <input type="file" id="midi-input" accept=".mid,.midi">
     <div class="info">
@@ -958,7 +961,9 @@ document.getElementById('tool-select').onchange = e => {
   gridWrap.style.cursor = currentTool === 'draw' ? 'crosshair' : (currentTool === 'erase' ? 'not-allowed' : 'default');
 };
 document.getElementById('btn-clear').onclick = () => {
-  notes = []; selectedNotes.clear(); nextId = 1; drawGrid();
+  notes = []; selectedNotes.clear(); nextId = 1;
+  try { localStorage.removeItem(AUTOSAVE_KEY); } catch {}
+  drawGrid();
 };
 document.getElementById('game-instrument').onchange = e => {
   activeGameInstrument = e.target.value;
@@ -1421,11 +1426,73 @@ function encodeVarLen(v) {
   return bytes;
 }
 
+// Auto-save
+const AUTOSAVE_KEY = 'virtuoso-autosave';
+let autoSaveTimer = null;
+
+function autoSave() {
+  if (!document.getElementById('auto-save').checked) return;
+  const state = {
+    notes,
+    nextId,
+    bpm: parseInt(document.getElementById('bpm').value) || 120,
+    gridSnap,
+    activeGameInstrument,
+    totalTicks,
+    scrollTop: gridWrap.scrollTop,
+    scrollLeft: gridWrap.scrollLeft
+  };
+  try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(state)); } catch {}
+}
+
+function scheduleAutoSave() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(autoSave, 500);
+}
+
+function loadAutoSave() {
+  try {
+    const raw = localStorage.getItem(AUTOSAVE_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    if (!s.notes || !s.notes.length) return false;
+    notes = s.notes;
+    nextId = s.nextId || (Math.max(...notes.map(n => n.id)) + 1);
+    if (s.bpm) { bpm = s.bpm; document.getElementById('bpm').value = s.bpm; }
+    if (s.gridSnap) { gridSnap = s.gridSnap; document.getElementById('grid-snap').value = s.gridSnap; }
+    if (s.activeGameInstrument) {
+      activeGameInstrument = s.activeGameInstrument;
+      document.getElementById('game-instrument').value = s.activeGameInstrument;
+    }
+    if (s.totalTicks) totalTicks = s.totalTicks;
+    setTimeout(() => {
+      if (s.scrollTop) gridWrap.scrollTop = s.scrollTop;
+      if (s.scrollLeft) gridWrap.scrollLeft = s.scrollLeft;
+    }, 50);
+    return true;
+  } catch { return false; }
+}
+
+try {
+  const savedAutoSave = localStorage.getItem('virtuoso-autosave-enabled');
+  if (savedAutoSave === 'false') document.getElementById('auto-save').checked = false;
+} catch {}
+
+document.getElementById('auto-save').onchange = e => {
+  try { localStorage.setItem('virtuoso-autosave-enabled', e.target.checked); } catch {}
+  if (e.target.checked) autoSave();
+};
+
+// Hook auto-save into state changes
+const _origDrawGrid = drawGrid;
+drawGrid = function() { _origDrawGrid(); scheduleAutoSave(); };
+
 // Init
+const hadSave = loadAutoSave();
 buildPiano();
 window.addEventListener('resize', resize);
 resize();
-gridWrap.scrollTop = midiToRow(72) * NOTE_H - gridWrap.clientHeight / 2;
+if (!hadSave) gridWrap.scrollTop = midiToRow(72) * NOTE_H - gridWrap.clientHeight / 2;
 
 const tutorialOverlay = document.getElementById('tutorial-overlay');
 const tutorialKey = 'virtuoso-studio-tutorial-seen';
