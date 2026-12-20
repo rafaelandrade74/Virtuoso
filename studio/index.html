@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtuoso Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1a1a2e;
+  --bg-surface: #16213e;
+  --bg-panel: #0f3460;
+  --text: #e8e8f0;
+  --text-muted: #8888aa;
+  --accent: #e94560;
+  --accent-hover: #ff6b81;
+  --grid-line: rgba(255,255,255,0.06);
+  --grid-beat: rgba(255,255,255,0.15);
+  --note-color: #e94560;
+  --note-selected: #ff6b81;
+  --white-key: #f0f0f0;
+  --white-key-active: #e94560;
+  --black-key: #2a2a3e;
+  --black-key-active: #e94560;
+  --scrollbar: #333355;
+  color-scheme: dark;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f5f5fa; --bg-surface: #ffffff; --bg-panel: #e8e8f0;
+    --text: #1a1a2e; --text-muted: #666688;
+    --grid-line: rgba(0,0,0,0.06); --grid-beat: rgba(0,0,0,0.15);
+    --white-key: #ffffff; --black-key: #333355;
+    --scrollbar: #ccccdd;
+    color-scheme: light;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a1a2e; --bg-surface: #16213e; --bg-panel: #0f3460;
+  --text: #e8e8f0; --text-muted: #8888aa;
+  --grid-line: rgba(255,255,255,0.06); --grid-beat: rgba(255,255,255,0.15);
+  --white-key: #f0f0f0; --black-key: #2a2a3e;
+  --scrollbar: #333355;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 4px; }
+
+#app {
+  display: grid;
+  grid-template-rows: 48px 1fr 140px;
+  height: 100%;
+}
+
+#toolbar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 16px; background: var(--bg-surface);
+  border-bottom: 1px solid var(--grid-beat);
+  font-size: 13px;
+}
+#toolbar .logo {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600; font-size: 15px;
+  color: var(--accent); margin-right: 12px;
+  letter-spacing: -0.5px;
+}
+#toolbar .sep { width: 1px; height: 24px; background: var(--grid-beat); margin: 0 4px; }
+#toolbar button, #toolbar select, #toolbar label {
+  font-family: inherit; font-size: 13px; color: var(--text);
+}
+#toolbar button {
+  background: var(--bg-panel); border: 1px solid var(--grid-beat);
+  border-radius: 6px; padding: 6px 14px; cursor: pointer;
+  transition: background 0.15s;
+}
+#toolbar button:hover { background: var(--accent); color: #fff; }
+#toolbar button.active { background: var(--accent); color: #fff; }
+#toolbar select {
+  background: var(--bg-panel); border: 1px solid var(--grid-beat);
+  border-radius: 6px; padding: 5px 8px; cursor: pointer;
+}
+#toolbar .transport { display: flex; gap: 4px; }
+#toolbar .transport button { font-size: 16px; padding: 6px 10px; min-width: 36px; }
+#toolbar .info {
+  margin-left: auto; font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; color: var(--text-muted);
+}
+
+#editor {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  overflow: hidden;
+  position: relative;
+}
+
+#piano-labels {
+  background: var(--bg-surface);
+  border-right: 1px solid var(--grid-beat);
+  overflow: hidden;
+  position: relative;
+}
+#piano-labels canvas { display: block; }
+
+#grid-wrap {
+  overflow: auto;
+  position: relative;
+  cursor: crosshair;
+}
+#grid-wrap canvas { display: block; }
+
+#playhead {
+  position: absolute; top: 0; width: 2px;
+  background: var(--accent); pointer-events: none;
+  z-index: 10; display: none;
+}
+
+#piano-section {
+  background: var(--bg-surface);
+  border-top: 1px solid var(--grid-beat);
+  display: flex; flex-direction: column;
+}
+#piano-controls {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 16px; font-size: 12px; color: var(--text-muted);
+}
+#piano-controls label { display: flex; align-items: center; gap: 4px; }
+#piano-controls input[type=range] { width: 80px; accent-color: var(--accent); }
+#piano-wrap {
+  flex: 1; overflow-x: auto; overflow-y: hidden;
+  display: flex; align-items: flex-end; padding: 0 16px 8px;
+}
+.piano-key {
+  display: inline-flex; align-items: flex-end; justify-content: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px;
+  color: var(--text-muted); padding-bottom: 4px;
+  border-radius: 0 0 4px 4px; cursor: pointer;
+  user-select: none; transition: background 0.08s;
+  flex-shrink: 0; position: relative;
+}
+.piano-key.white {
+  width: 32px; height: 100px;
+  background: var(--white-key); color: #888;
+  border: 1px solid #ccc; margin-right: 1px; z-index: 1;
+}
+.piano-key.black {
+  width: 22px; height: 64px;
+  background: var(--black-key); color: #999;
+  border: 1px solid #111; margin-left: -11px; margin-right: -11px; z-index: 2;
+}
+.piano-key.white.active { background: var(--white-key-active); color: #fff; }
+.piano-key.black.active { background: var(--black-key-active); color: #fff; }
+
+#midi-input { display: none; }
+
+#tutorial-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+}
+#tutorial-overlay.hidden { display: none; }
+#tutorial {
+  background: var(--bg-surface); border: 1px solid var(--grid-beat);
+  border-radius: 16px; max-width: 560px; width: 90%;
+  max-height: 85vh; overflow-y: auto;
+  padding: 32px; position: relative;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+#tutorial h2 {
+  font-size: 20px; font-weight: 700; margin-bottom: 4px;
+  display: flex; align-items: center; gap: 8px;
+}
+#tutorial .subtitle {
+  font-size: 13px; color: var(--text-muted); margin-bottom: 20px;
+}
+#tutorial .steps { display: flex; flex-direction: column; gap: 16px; }
+.step {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: var(--bg); border-radius: 10px; padding: 14px 16px;
+}
+.step-num {
+  flex-shrink: 0; width: 28px; height: 28px;
+  background: var(--accent); color: #fff; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 13px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.step-body h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.step-body p { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+.step-body kbd {
+  display: inline-block; background: var(--bg-panel);
+  border: 1px solid var(--grid-beat); border-radius: 4px;
+  padding: 1px 6px; font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: var(--text);
+}
+#tutorial .shortcuts {
+  margin-top: 16px; padding: 12px 16px;
+  background: var(--bg); border-radius: 10px;
+  font-size: 12px;
+}
+#tutorial .shortcuts h3 { font-size: 13px; margin-bottom: 8px; }
+#tutorial .shortcuts table { width: 100%; }
+#tutorial .shortcuts td {
+  padding: 3px 0; color: var(--text-muted);
+  font-size: 12px; vertical-align: top;
+}
+#tutorial .shortcuts td:first-child {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text); width: 120px;
+}
+#tutorial-close {
+  margin-top: 20px; width: 100%;
+  background: var(--accent); color: #fff; border: none;
+  border-radius: 8px; padding: 12px; font-size: 14px;
+  font-weight: 600; cursor: pointer; font-family: inherit;
+  transition: background 0.15s;
+}
+#tutorial-close:hover { background: var(--accent-hover); }
+#btn-help {
+  font-size: 16px; min-width: 32px; padding: 6px 8px;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <span class="logo">♪ Virtuoso Studio</span>
+    <div class="sep"></div>
+    <div class="transport">
+      <button id="btn-play" title="Play (Espaço)">▶</button>
+      <button id="btn-stop" title="Stop">⏹</button>
+    </div>
+    <div class="sep"></div>
+    <label>BPM <input type="number" id="bpm" value="120" min="20" max="300" style="width:52px;background:var(--bg-panel);border:1px solid var(--grid-beat);border-radius:4px;padding:3px 4px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px;text-align:center;"></label>
+    <label>Grid
+      <select id="grid-snap">
+        <option value="4">1/4</option>
+        <option value="8" selected>1/8</option>
+        <option value="16">1/16</option>
+      </select>
+    </label>
+    <div class="sep"></div>
+    <select id="tool-select">
+      <option value="draw">✏️ Desenhar</option>
+      <option value="erase">🗑️ Apagar</option>
+      <option value="select">🔲 Selecionar</option>
+    </select>
+    <div class="sep"></div>
+    <button id="btn-import">📂 Importar MIDI</button>
+    <button id="btn-export">💾 Exportar MIDI</button>
+    <button id="btn-clear">🗑 Limpar</button>
+    <div class="sep"></div>
+    <label>🎮
+      <select id="game-instrument">
+        <option value="none">Padrão (sem filtro)</option>
+        <option value="15" selected>Piano 15 teclas</option>
+        <option value="37">Piano 3 oitavas (cromático)</option>
+      </select>
+    </label>
+    <button id="btn-layout-config" title="Configurar Layout">⚙️</button>
+    <button id="btn-help" title="Tutorial">❓</button>
+    <input type="file" id="midi-input" accept=".mid,.midi">
+    <div class="info">
+      <span id="note-count">0 notas</span>
+    </div>
+  </div>
+
+  <div id="editor">
+    <div id="piano-labels"><canvas id="label-canvas"></canvas></div>
+    <div id="grid-wrap">
+      <canvas id="grid-canvas"></canvas>
+      <div id="playhead"></div>
+    </div>
+  </div>
+
+  <div id="piano-section">
+    <div id="piano-controls">
+      <label>Oitava: <select id="octave-select">
+        <option value="2">C2</option><option value="3">C3</option>
+        <option value="4" selected>C4</option><option value="5">C5</option>
+        <option value="6">C6</option>
+      </select></label>
+      <label>Volume: <input type="range" id="volume" min="0" max="100" value="70"></label>
+      <span style="margin-left:auto;font-family:'JetBrains Mono',monospace">
+        Teclas: A-L = notas brancas | W-P = notas pretas
+      </span>
+    </div>
+    <div id="piano-wrap"></div>
+  </div>
+</div>
+
+<div id="layout-overlay" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+  <div id="layout-config" style="background:var(--bg-surface);border:1px solid var(--grid-beat);border-radius:16px;max-width:620px;width:90%;max-height:85vh;overflow-y:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:4px">⚙️ Configurar Layouts</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">Edite as teclas de cada layout do jogo. Clique na tecla para alterar o bind.</p>
+    <div id="layout-tabs" style="display:flex;gap:8px;margin-bottom:16px"></div>
+    <div id="layout-editor"></div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button id="layout-add-key" style="flex:1;background:var(--bg-panel);color:var(--text);border:1px solid var(--grid-beat);border-radius:8px;padding:10px;font-size:13px;cursor:pointer;font-family:inherit">+ Adicionar tecla</button>
+      <button id="layout-reset" style="flex:1;background:#7f1d1d;color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;cursor:pointer;font-family:inherit">↺ Resetar padrão</button>
+    </div>
+    <button id="layout-close" style="margin-top:12px;width:100%;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Salvar e fechar</button>
+  </div>
+</div>
+
+<div id="tutorial-overlay">
+  <div id="tutorial">
+    <h2>🎹 Bem-vindo ao Virtuoso Studio</h2>
+    <p class="subtitle">Seu editor MIDI no navegador. Crie, edite e reproduza músicas!</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>✏️ Desenhar notas</h3>
+          <p>Com a ferramenta <strong>Desenhar</strong> selecionada, clique no grid para adicionar notas. Cada coluna é um tempo, cada linha é uma nota musical.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>🗑️ Apagar notas</h3>
+          <p>Troque para <strong>Apagar</strong> e clique em uma nota para removê-la. Ou use <strong>Selecionar</strong>, clique nas notas e pressione <kbd>Del</kbd>.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>▶️ Reproduzir</h3>
+          <p>Clique em <strong>▶</strong> ou pressione <kbd>Espaço</kbd> para ouvir. Ajuste o <strong>BPM</strong> para controlar a velocidade.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h3>🎹 Teclado virtual</h3>
+          <p>Toque o piano com o <strong>mouse</strong> ou <strong>teclado</strong>:<br>
+          <kbd>A</kbd>-<kbd>L</kbd> = notas brancas | <kbd>W</kbd>-<kbd>P</kbd> = notas pretas</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <h3>📂 Importar / 💾 Exportar</h3>
+          <p>Use <strong>Importar MIDI</strong> para abrir um <code>.mid</code> existente. Use <strong>Exportar MIDI</strong> para salvar.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">6</div>
+        <div class="step-body">
+          <h3>🎮 Layout do jogo</h3>
+          <p>Selecione o layout do instrumento do jogo para ver quais notas estão disponíveis. Notas fora do range ficam amarelas. Use <strong>⚙️</strong> para editar os binds.</p>
+        </div>
+      </div>
+    </div>
+    <div class="shortcuts">
+      <h3>⌨️ Atalhos rápidos</h3>
+      <table>
+        <tr><td><kbd>Espaço</kbd></td><td>Play / Pause</td></tr>
+        <tr><td><kbd>Del</kbd></td><td>Apagar notas selecionadas</td></tr>
+        <tr><td><kbd>A</kbd>-<kbd>L</kbd></td><td>Tocar notas brancas</td></tr>
+        <tr><td><kbd>W</kbd>-<kbd>P</kbd></td><td>Tocar notas pretas</td></tr>
+        <tr><td><kbd>Shift</kbd>+clique</td><td>Selecionar múltiplas notas</td></tr>
+      </table>
+    </div>
+    <button id="tutorial-close">Entendi, vamos começar! 🎵</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+<script>
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const PPQ = 480;
+const TOTAL_NOTES = 88;
+const MIN_MIDI = 21;
+const MAX_MIDI = 108;
+const NOTE_H = 14;
+const DEFAULT_MEASURES = 32;
+
+let notes = [];
+let nextId = 1;
+let bpm = 120;
+let gridSnap = 8;
+let currentTool = 'draw';
+let isPlaying = false;
+let playStartTime = 0;
+let playAnimFrame = null;
+let selectedNotes = new Set();
+let dragState = null;
+
+let beatPx = 60;
+let totalTicks = DEFAULT_MEASURES * 4 * PPQ;
+
+const GAME_INSTRUMENTS = {
+  'none': {
+    name: 'Padrão (sem filtro)',
+    keys: {
+      48:'Z', 49:'S', 50:'X', 51:'D', 52:'C',
+      53:'V', 54:'G', 55:'B', 56:'H', 57:'N', 58:'J', 59:'M',
+      60:'Q', 61:'2', 62:'W', 63:'3', 64:'E',
+      65:'R', 66:'5', 67:'T', 68:'6', 69:'Y', 70:'7', 71:'U',
+      72:'I', 73:'9', 74:'O', 75:'0', 76:'P'
+    }
+  },
+  '15': {
+    name: 'Piano 15 teclas',
+    keys: {
+      60:'A', 62:'S', 64:'D', 65:'F', 67:'G', 69:'H', 71:'J',
+      72:'Q', 74:'W', 76:'E', 77:'R', 79:'T', 81:'Y', 83:'U',
+      84:'I'
+    }
+  },
+  '37': {
+    name: 'Piano 3 oitavas (cromático)',
+    keys: {
+      48:',', 49:'L', 50:'.', 51:';', 52:'/',
+      53:'O', 54:'-', 55:'P', 56:'[', 57:'=', 58:']', 59:'\\',
+      60:'Z', 61:'S', 62:'X', 63:'D', 64:'C',
+      65:'V', 66:'G', 67:'B', 68:'H', 69:'N', 70:'J', 71:'M',
+      72:'Q', 73:'2', 74:'W', 75:'3', 76:'E',
+      77:'R', 78:'5', 79:'T', 80:'6', 81:'Y', 82:'7', 83:'U',
+      84:'I'
+    }
+  }
+};
+let activeGameInstrument = '15';
+
+const DEFAULT_LAYOUTS = JSON.parse(JSON.stringify(GAME_INSTRUMENTS));
+
+try {
+  const saved = localStorage.getItem('virtuoso-layouts');
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    for (const id in parsed) {
+      if (GAME_INSTRUMENTS[id]) {
+        GAME_INSTRUMENTS[id].keys = parsed[id].keys;
+        if (parsed[id].name) GAME_INSTRUMENTS[id].name = parsed[id].name;
+      }
+    }
+  }
+} catch(e) {}
+
+function tickToPx(t) { return (t / PPQ) * beatPx; }
+function pxToTick(px) { return (px / beatPx) * PPQ; }
+function snapTick(t) {
+  const snapSize = PPQ * 4 / gridSnap;
+  return Math.round(t / snapSize) * snapSize;
+}
+function midiToName(m) { return NOTE_NAMES[m % 12] + Math.floor(m / 12 - 1); }
+function midiToRow(m) { return MAX_MIDI - m; }
+function rowToMidi(r) { return MAX_MIDI - r; }
+function isBlack(m) { return [1,3,6,8,10].includes(m % 12); }
+
+const gridCanvas = document.getElementById('grid-canvas');
+const gridCtx = gridCanvas.getContext('2d');
+const labelCanvas = document.getElementById('label-canvas');
+const labelCtx = labelCanvas.getContext('2d');
+const gridWrap = document.getElementById('grid-wrap');
+const playhead = document.getElementById('playhead');
+
+function resize() {
+  const totalH = TOTAL_NOTES * NOTE_H;
+  const totalW = Math.max(tickToPx(totalTicks), gridWrap.clientWidth);
+  gridCanvas.width = totalW;
+  gridCanvas.height = totalH;
+  labelCanvas.width = 48;
+  labelCanvas.height = totalH;
+  playhead.style.height = totalH + 'px';
+  drawLabels();
+  drawGrid();
+}
+
+function drawLabels() {
+  const ctx = labelCtx;
+  const w = 48, h = TOTAL_NOTES * NOTE_H;
+  ctx.clearRect(0, 0, w, h);
+
+  for (let i = 0; i < TOTAL_NOTES; i++) {
+    const midi = rowToMidi(i);
+    const y = i * NOTE_H;
+    const black = isBlack(midi);
+
+    const labInst = activeGameInstrument !== 'none' ? GAME_INSTRUMENTS[activeGameInstrument] : null;
+    const mapped = labInst && labInst.keys[midi];
+
+    if (mapped) {
+      ctx.fillStyle = 'rgba(233,69,96,0.25)';
+      ctx.fillRect(0, y, w, NOTE_H);
+    } else {
+      ctx.fillStyle = black ? 'rgba(0,0,0,0.3)' : 'transparent';
+      ctx.fillRect(0, y, w, NOTE_H);
+    }
+
+    if (midi % 12 === 0) {
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--grid-beat');
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    if (mapped) {
+      ctx.fillStyle = '#e94560';
+      ctx.font = 'bold 9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(mapped, 2, y + NOTE_H - 3);
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text-muted');
+      ctx.font = '8px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(midiToName(midi), w - 2, y + NOTE_H - 3);
+    } else if (midi % 12 === 0) {
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text');
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(midiToName(midi), w / 2, y + NOTE_H - 2);
+    }
+  }
+}
+
+function drawGrid() {
+  const ctx = gridCtx;
+  const w = gridCanvas.width, h = gridCanvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const styles = getComputedStyle(document.documentElement);
+  const gridLine = styles.getPropertyValue('--grid-line');
+  const gridBeat = styles.getPropertyValue('--grid-beat');
+
+  for (let i = 0; i < TOTAL_NOTES; i++) {
+    const midi = rowToMidi(i);
+    const y = i * NOTE_H;
+    const black = isBlack(midi);
+
+    const gridInst = activeGameInstrument !== 'none' ? GAME_INSTRUMENTS[activeGameInstrument] : null;
+    const gridMapped = gridInst && gridInst.keys[midi];
+
+    if (gridMapped) {
+      ctx.fillStyle = 'rgba(233,69,96,0.08)';
+      ctx.fillRect(0, y, w, NOTE_H);
+    } else {
+      ctx.fillStyle = black ? 'rgba(0,0,0,0.15)' : 'transparent';
+      ctx.fillRect(0, y, w, NOTE_H);
+    }
+
+    if (midi % 12 === 0) {
+      ctx.strokeStyle = gridBeat;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    if (gridInst) {
+      const mappedKeys = Object.keys(gridInst.keys).map(Number);
+      const minMapped = Math.min(...mappedKeys);
+      const maxMapped = Math.max(...mappedKeys);
+      if (midi === minMapped || midi === maxMapped) {
+        ctx.strokeStyle = 'rgba(233,69,96,0.4)';
+        ctx.lineWidth = 1.5;
+        const ly = midi === minMapped ? y + NOTE_H : y;
+        ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(w, ly); ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+    }
+  }
+
+  const snapSize = PPQ * 4 / gridSnap;
+  for (let t = 0; t < totalTicks; t += snapSize) {
+    const x = tickToPx(t);
+    const isBeat = t % PPQ === 0;
+    const isMeasure = t % (PPQ * 4) === 0;
+    ctx.strokeStyle = isMeasure ? gridBeat : (isBeat ? 'rgba(255,255,255,0.1)' : gridLine);
+    ctx.lineWidth = isMeasure ? 1.5 : 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    ctx.lineWidth = 1;
+    if (isMeasure) {
+      ctx.fillStyle = styles.getPropertyValue('--text-muted');
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(String(t / (PPQ * 4) + 1), x + 3, 12);
+    }
+  }
+
+  const inst = activeGameInstrument !== 'none' ? GAME_INSTRUMENTS[activeGameInstrument] : null;
+  const mappedMidis = inst ? new Set(Object.keys(inst.keys).map(Number)) : null;
+  let outOfRange = 0;
+
+  for (const n of notes) {
+    const x = tickToPx(n.start);
+    const y = midiToRow(n.midi) * NOTE_H;
+    const w2 = Math.max(tickToPx(n.duration), 4);
+
+    const isOutOfRange = mappedMidis && !mappedMidis.has(n.midi);
+    if (isOutOfRange) outOfRange++;
+
+    if (selectedNotes.has(n.id)) {
+      ctx.fillStyle = styles.getPropertyValue('--note-selected');
+    } else if (isOutOfRange) {
+      ctx.fillStyle = '#f59e0b';
+    } else {
+      ctx.fillStyle = styles.getPropertyValue('--note-color');
+    }
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(x, y + 1, w2, NOTE_H - 2);
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = isOutOfRange ? 'rgba(245,158,11,0.6)' : 'rgba(0,0,0,0.3)';
+    ctx.strokeRect(x, y + 1, w2, NOTE_H - 2);
+
+    if (w2 > 24) {
+      ctx.fillStyle = '#fff';
+      ctx.font = '9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(midiToName(n.midi), x + 3, y + NOTE_H - 4);
+    }
+  }
+
+  const countEl = document.getElementById('note-count');
+  if (mappedMidis && outOfRange > 0) {
+    countEl.textContent = `${notes.length} notas | ⚠️ ${outOfRange} fora do range`;
+    countEl.style.color = '#f59e0b';
+  } else {
+    countEl.textContent = notes.length + ' notas';
+    countEl.style.color = '';
+  }
+
+  if (ghostNote && currentTool === 'draw') {
+    const gx = tickToPx(ghostNote.tick);
+    const gy = midiToRow(ghostNote.midi) * NOTE_H;
+    const gw = Math.max(tickToPx(PPQ * 4 / gridSnap), 4);
+    ctx.fillStyle = styles.getPropertyValue('--accent');
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(gx, gy + 1, gw, NOTE_H - 2);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = styles.getPropertyValue('--accent');
+    ctx.setLineDash([3, 3]);
+    ctx.strokeRect(gx, gy + 1, gw, NOTE_H - 2);
+    ctx.setLineDash([]);
+    if (gw > 20) {
+      ctx.fillStyle = styles.getPropertyValue('--accent');
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(midiToName(ghostNote.midi), gx + 3, gy + NOTE_H - 3);
+    }
+  }
+}
+
+let ghostNote = null;
+
+function getGridCoords(e) {
+  const rect = gridCanvas.getBoundingClientRect();
+  const scaleX = gridCanvas.width / rect.width;
+  const scaleY = gridCanvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+  const tick = snapTick(pxToTick(mx));
+  const row = Math.floor(my / NOTE_H);
+  const midi = rowToMidi(row);
+  return { mx, my, tick, row, midi };
+}
+
+gridCanvas.addEventListener('mousemove', e => {
+  if (currentTool !== 'draw') { ghostNote = null; return; }
+  const { tick, midi } = getGridCoords(e);
+  if (midi < MIN_MIDI || midi > MAX_MIDI) { ghostNote = null; drawGrid(); return; }
+  ghostNote = { midi, tick };
+  drawGrid();
+});
+gridCanvas.addEventListener('mouseleave', () => { ghostNote = null; drawGrid(); });
+
+gridWrap.addEventListener('scroll', () => {
+  document.getElementById('piano-labels').scrollTop = gridWrap.scrollTop;
+});
+
+gridCanvas.addEventListener('mousedown', e => {
+  const { mx, my, tick, midi } = getGridCoords(e);
+  if (midi < MIN_MIDI || midi > MAX_MIDI) return;
+
+  if (currentTool === 'draw') {
+    const snapSize = PPQ * 4 / gridSnap;
+    const n = { midi, start: tick, duration: snapSize, velocity: 80, id: nextId++ };
+    notes.push(n);
+    playNotePreview(midi);
+    drawGrid();
+  } else if (currentTool === 'erase') {
+    const hit = findNoteAt(mx, my);
+    if (hit) {
+      playNotePreview(hit.midi, 0.15);
+      notes = notes.filter(n => n.id !== hit.id);
+      selectedNotes.delete(hit.id);
+      drawGrid();
+    }
+  } else if (currentTool === 'select') {
+    const hit = findNoteAt(mx, my);
+    if (hit) {
+      playNotePreview(hit.midi, 0.25);
+      if (e.shiftKey) {
+        if (selectedNotes.has(hit.id)) selectedNotes.delete(hit.id);
+        else selectedNotes.add(hit.id);
+      } else {
+        selectedNotes.clear();
+        selectedNotes.add(hit.id);
+      }
+      if (!isNoteInLayout(hit.midi)) {
+        const nearest = findNearestMapped(hit.midi);
+        if (nearest !== null) showSuggestion(hit, nearest);
+      } else {
+        hideSuggestion();
+      }
+    } else {
+      if (!e.shiftKey) selectedNotes.clear();
+      hideSuggestion();
+      playNotePreview(midi, 0.2);
+    }
+    drawGrid();
+  }
+});
+
+function findNoteAt(px, py) {
+  for (const n of notes) {
+    const x = tickToPx(n.start);
+    const y = midiToRow(n.midi) * NOTE_H;
+    const w = tickToPx(n.duration);
+    if (px >= x && px <= x + w && py >= y && py <= y + NOTE_H) return n;
+  }
+  return null;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNotes.size > 0) {
+    notes = notes.filter(n => !selectedNotes.has(n.id));
+    selectedNotes.clear();
+    drawGrid();
+    e.preventDefault();
+  }
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  handlePianoKey(e, true);
+});
+
+document.addEventListener('keyup', e => { handlePianoKey(e, false); });
+
+let synth = null;
+let audioReady = false;
+
+async function ensureAudio() {
+  if (audioReady) return;
+  await Tone.start();
+  synth = new Tone.PolySynth(Tone.Synth, {
+    oscillator: { type: 'triangle' },
+    envelope: { attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.8 },
+    volume: -8
+  }).toDestination();
+  audioReady = true;
+}
+
+function playNotePreview(midi, dur = 0.2) {
+  ensureAudio().then(() => {
+    const freq = Tone.Frequency(midi, 'midi').toFrequency();
+    synth.triggerAttackRelease(freq, dur);
+  });
+}
+
+function findNearestMapped(midi) {
+  const inst = GAME_INSTRUMENTS[activeGameInstrument];
+  if (!inst) return null;
+  const keys = Object.keys(inst.keys).map(Number);
+  if (keys.length === 0) return null;
+  let best = keys[0], bestDist = Math.abs(midi - keys[0]);
+  for (const k of keys) {
+    const d = Math.abs(midi - k);
+    if (d < bestDist) { best = k; bestDist = d; }
+  }
+  return best;
+}
+
+function isNoteInLayout(midi) {
+  if (activeGameInstrument === 'none') return true;
+  const inst = GAME_INSTRUMENTS[activeGameInstrument];
+  return !inst || inst.keys[midi] !== undefined;
+}
+
+function togglePlay() {
+  if (isPlaying) {
+    isPlaying = false;
+    cancelScheduled();
+    if (playAnimFrame) cancelAnimationFrame(playAnimFrame);
+    if (synth) synth.releaseAll();
+    document.getElementById('btn-play').textContent = '▶';
+    document.getElementById('btn-play').classList.remove('active');
+  } else {
+    startPlay(playPausedAt);
+  }
+}
+
+let scheduledEvents = [];
+let playPausedAt = 0;
+
+async function startPlay(fromTick = 0) {
+  await ensureAudio();
+  if (notes.length === 0) return;
+
+  isPlaying = true;
+  document.getElementById('btn-play').textContent = '⏸';
+  document.getElementById('btn-play').classList.add('active');
+
+  const bpmVal = parseInt(document.getElementById('bpm').value) || 120;
+  const msPerTick = 60000 / (bpmVal * PPQ);
+
+  cancelScheduled();
+
+  const sortedNotes = [...notes].sort((a, b) => a.start - b.start);
+  const layoutInst = activeGameInstrument !== 'none' ? GAME_INSTRUMENTS[activeGameInstrument] : null;
+  const layoutMidis = layoutInst ? new Set(Object.keys(layoutInst.keys).map(Number)) : null;
+
+  for (const n of sortedNotes) {
+    if (n.start + n.duration <= fromTick) continue;
+    if (layoutMidis && !layoutMidis.has(n.midi)) continue;
+    const startMs = Math.max(0, (n.start - fromTick) * msPerTick);
+    const durSec = (n.duration * msPerTick) / 1000;
+    const freq = Tone.Frequency(n.midi, 'midi').toFrequency();
+    const timerId = setTimeout(() => {
+      if (!isPlaying) return;
+      synth.triggerAttackRelease(freq, durSec);
+    }, startMs);
+    scheduledEvents.push(timerId);
+  }
+
+  playhead.style.display = 'block';
+  const maxNoteTick = Math.max(...sortedNotes.map(n => n.start + n.duration));
+
+  function animate() {
+    if (!isPlaying) return;
+    const elapsed = performance.now() - playStartTime;
+    const currentTick = elapsed / msPerTick;
+    const px = tickToPx(currentTick);
+
+    playhead.style.left = px + 'px';
+
+    const wrapW = gridWrap.clientWidth;
+    if (px > gridWrap.scrollLeft + wrapW * 0.8) {
+      gridWrap.scrollLeft = px - wrapW * 0.2;
+    } else if (px < gridWrap.scrollLeft) {
+      gridWrap.scrollLeft = Math.max(0, px - 50);
+    }
+
+    playPausedAt = currentTick;
+    highlightPianoKeys(currentTick);
+
+    if (elapsed >= (maxNoteTick * msPerTick) + 500) { stopPlay(); return; }
+    playAnimFrame = requestAnimationFrame(animate);
+  }
+  playStartTime = performance.now() - (fromTick * msPerTick);
+  animate();
+}
+
+function cancelScheduled() {
+  for (const id of scheduledEvents) clearTimeout(id);
+  scheduledEvents = [];
+}
+
+function stopPlay() {
+  isPlaying = false;
+  cancelScheduled();
+  document.getElementById('btn-play').textContent = '▶';
+  document.getElementById('btn-play').classList.remove('active');
+  playhead.style.display = 'none';
+  if (playAnimFrame) cancelAnimationFrame(playAnimFrame);
+  if (synth) synth.releaseAll();
+  clearPianoHighlights();
+  playPausedAt = 0;
+}
+
+function highlightPianoKeys(currentTick) {
+  clearPianoHighlights();
+  for (const n of notes) {
+    if (currentTick >= n.start && currentTick < n.start + n.duration) {
+      const el = pianoWrap.querySelector(`[data-midi="${n.midi}"]`);
+      if (el && !el.classList.contains('active')) {
+        el.classList.add('active');
+        el.dataset.playHighlight = '1';
+      }
+    }
+  }
+}
+
+function clearPianoHighlights() {
+  pianoWrap.querySelectorAll('[data-play-highlight]').forEach(el => {
+    el.classList.remove('active');
+    delete el.dataset.playHighlight;
+  });
+}
+
+document.getElementById('btn-play').onclick = togglePlay;
+document.getElementById('btn-stop').onclick = () => { stopPlay(); playPausedAt = 0; gridWrap.scrollLeft = 0; };
+document.getElementById('bpm').onchange = e => { bpm = parseInt(e.target.value) || 120; };
+document.getElementById('grid-snap').onchange = e => { gridSnap = parseInt(e.target.value); resize(); };
+document.getElementById('tool-select').onchange = e => {
+  currentTool = e.target.value;
+  gridWrap.style.cursor = currentTool === 'draw' ? 'crosshair' : (currentTool === 'erase' ? 'not-allowed' : 'default');
+};
+document.getElementById('btn-clear').onclick = () => {
+  notes = []; selectedNotes.clear(); nextId = 1; drawGrid();
+};
+document.getElementById('game-instrument').onchange = e => {
+  activeGameInstrument = e.target.value;
+  hideSuggestion();
+  buildPiano();
+  drawLabels();
+  drawGrid();
+};
+
+// Layout Config
+let configLayoutId = '15';
+
+document.getElementById('btn-layout-config').onclick = () => {
+  document.getElementById('layout-overlay').style.display = 'flex';
+  configLayoutId = activeGameInstrument === 'none' ? '15' : activeGameInstrument;
+  renderLayoutConfig();
+};
+
+document.getElementById('layout-close').onclick = () => {
+  document.getElementById('layout-overlay').style.display = 'none';
+  saveLayouts();
+  buildPiano();
+  drawLabels();
+  drawGrid();
+};
+
+document.getElementById('layout-overlay').onclick = e => {
+  if (e.target.id === 'layout-overlay') document.getElementById('layout-close').click();
+};
+
+function saveLayouts() {
+  const data = {};
+  for (const id in GAME_INSTRUMENTS) {
+    data[id] = { name: GAME_INSTRUMENTS[id].name, keys: GAME_INSTRUMENTS[id].keys };
+  }
+  localStorage.setItem('virtuoso-layouts', JSON.stringify(data));
+}
+
+function renderLayoutConfig() {
+  const tabs = document.getElementById('layout-tabs');
+  tabs.innerHTML = '';
+  for (const id in GAME_INSTRUMENTS) {
+    const btn = document.createElement('button');
+    btn.textContent = GAME_INSTRUMENTS[id].name;
+    btn.style.cssText = `padding:8px 16px;border-radius:6px;border:1px solid var(--grid-beat);cursor:pointer;font-family:inherit;font-size:12px;font-weight:600;` + (id === configLayoutId ? 'background:var(--accent);color:#fff;border-color:var(--accent);' : 'background:var(--bg-panel);color:var(--text);');
+    btn.onclick = () => { configLayoutId = id; renderLayoutConfig(); };
+    tabs.appendChild(btn);
+  }
+
+  const editor = document.getElementById('layout-editor');
+  const inst = GAME_INSTRUMENTS[configLayoutId];
+  const entries = Object.entries(inst.keys).sort((a, b) => Number(a[0]) - Number(b[0]));
+
+  editor.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">
+    ${entries.map(([midi, key]) => {
+      const m = Number(midi);
+      const black = isBlack(m);
+      return `<div style="display:flex;align-items:center;gap:6px;background:${black ? 'rgba(0,0,0,0.3)' : 'var(--bg)'};border-radius:6px;padding:6px 8px;border:1px solid var(--grid-line)">
+        <span style="font-size:11px;color:var(--text-muted);min-width:32px;font-family:JetBrains Mono,monospace">${midiToName(m)}</span>
+        <input type="text" value="${key}" maxlength="3" data-cfg-midi="${midi}"
+          style="width:36px;text-align:center;background:var(--bg-panel);border:1px solid var(--grid-beat);border-radius:4px;padding:4px;color:var(--text);font-family:JetBrains Mono,monospace;font-size:12px;font-weight:700"
+          oninput="updateLayoutKey(${midi}, this.value)">
+        <button onclick="removeLayoutKey(${midi})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:14px;padding:2px" title="Remover">×</button>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function updateLayoutKey(midi, val) {
+  if (val.trim()) GAME_INSTRUMENTS[configLayoutId].keys[midi] = val.trim();
+  refreshAfterLayoutChange();
+}
+
+function removeLayoutKey(midi) {
+  delete GAME_INSTRUMENTS[configLayoutId].keys[midi];
+  renderLayoutConfig();
+  refreshAfterLayoutChange();
+}
+
+function refreshAfterLayoutChange() {
+  saveLayouts();
+  buildPiano();
+  drawLabels();
+  drawGrid();
+}
+
+document.getElementById('layout-add-key').onclick = () => {
+  const inst = GAME_INSTRUMENTS[configLayoutId];
+  const existing = Object.keys(inst.keys).map(Number);
+  const max = existing.length ? Math.max(...existing) : 59;
+  const newMidi = max + 1;
+  if (newMidi > MAX_MIDI) return;
+  inst.keys[newMidi] = '?';
+  renderLayoutConfig();
+  refreshAfterLayoutChange();
+};
+
+let resetConfirmPending = false;
+document.getElementById('layout-reset').onclick = () => {
+  const btn = document.getElementById('layout-reset');
+  if (!resetConfirmPending) {
+    resetConfirmPending = true;
+    btn.textContent = 'Tem certeza? Clique de novo';
+    btn.style.background = '#dc2626';
+    setTimeout(() => {
+      resetConfirmPending = false;
+      btn.textContent = '↺ Resetar padrão';
+      btn.style.background = '#7f1d1d';
+    }, 3000);
+    return;
+  }
+  resetConfirmPending = false;
+  btn.textContent = '↺ Resetar padrão';
+  btn.style.background = '#7f1d1d';
+  GAME_INSTRUMENTS[configLayoutId].keys = JSON.parse(JSON.stringify(DEFAULT_LAYOUTS[configLayoutId].keys));
+  renderLayoutConfig();
+  refreshAfterLayoutChange();
+};
+
+// Suggestion tooltip
+const suggestionDiv = document.createElement('div');
+suggestionDiv.id = 'note-suggestion';
+suggestionDiv.style.cssText = 'display:none;position:absolute;z-index:100;background:#1a1a2e;border:2px solid #f59e0b;border-radius:8px;padding:10px 14px;color:#e8e8f0;font-family:Inter,sans-serif;font-size:12px;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,0.5);max-width:260px;';
+gridWrap.appendChild(suggestionDiv);
+
+let suggestionTarget = null;
+
+function showSuggestion(note, nearestMidi) {
+  suggestionTarget = { noteId: note.id, nearestMidi };
+  const inst = GAME_INSTRUMENTS[activeGameInstrument];
+  const keyLabel = inst ? inst.keys[nearestMidi] : '';
+  const diff = nearestMidi - note.midi;
+  const dir = diff > 0 ? `${diff} semiton${diff>1?'s':''} acima` : `${Math.abs(diff)} semiton${Math.abs(diff)>1?'s':''} abaixo`;
+
+  suggestionDiv.innerHTML = `
+    <div style="color:#f59e0b;font-weight:600;margin-bottom:4px">⚠ Nota fora do layout</div>
+    <div style="margin-bottom:6px"><strong>${midiToName(note.midi)}</strong> não existe no teclado do jogo</div>
+    <div style="margin-bottom:8px">Sugestão: <strong style="color:#22c55e">${midiToName(nearestMidi)}</strong> (tecla <kbd style="background:#0f3460;padding:1px 5px;border-radius:3px;font-family:JetBrains Mono,monospace">${keyLabel}</kbd>) — ${dir}</div>
+    <div style="display:flex;gap:6px">
+      <button onclick="applySuggestion()" style="flex:1;background:#22c55e;color:#000;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">✓ Substituir</button>
+      <button onclick="applySuggestionAll()" style="flex:1;background:#3b82f6;color:#fff;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">✓ Todas iguais</button>
+      <button onclick="previewSuggestion()" style="flex:1;background:#0f3460;color:#e8e8f0;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11px">♪ Ouvir</button>
+    </div>
+  `;
+
+  const noteY = midiToRow(note.midi) * NOTE_H;
+  const noteX = tickToPx(note.start) + tickToPx(note.duration) + 8;
+  suggestionDiv.style.display = 'block';
+  suggestionDiv.style.left = noteX + 'px';
+  suggestionDiv.style.top = Math.max(0, noteY - 20) + 'px';
+}
+
+function hideSuggestion() { suggestionDiv.style.display = 'none'; suggestionTarget = null; }
+
+function applySuggestion() {
+  if (!suggestionTarget) return;
+  const n = notes.find(n => n.id === suggestionTarget.noteId);
+  if (n) { n.midi = suggestionTarget.nearestMidi; playNotePreview(n.midi, 0.25); drawGrid(); drawLabels(); }
+  hideSuggestion();
+}
+
+function applySuggestionAll() {
+  if (!suggestionTarget) return;
+  const original = notes.find(n => n.id === suggestionTarget.noteId);
+  if (!original) return;
+  const origMidi = original.midi;
+  const newMidi = suggestionTarget.nearestMidi;
+  for (const n of notes) { if (n.midi === origMidi) n.midi = newMidi; }
+  playNotePreview(newMidi, 0.25);
+  drawGrid(); drawLabels(); hideSuggestion();
+}
+
+function previewSuggestion() {
+  if (!suggestionTarget) return;
+  playNotePreview(suggestionTarget.nearestMidi, 0.4);
+}
+
+// Virtual Piano
+const pianoWrap = document.getElementById('piano-wrap');
+const activeKeys = new Map();
+
+function buildPiano() {
+  pianoWrap.innerHTML = '';
+  const inst = GAME_INSTRUMENTS[activeGameInstrument];
+  const showFilter = activeGameInstrument !== 'none';
+
+  let startMidi = 36;
+  let endMidi = 96;
+  if (inst) {
+    const mapped = Object.keys(inst.keys).map(Number);
+    if (mapped.length) {
+      startMidi = Math.min(startMidi, Math.min(...mapped));
+      endMidi = Math.max(endMidi, Math.max(...mapped));
+    }
+  }
+
+  const mappedSet = showFilter ? new Set(Object.keys(inst.keys).map(Number)) : null;
+
+  for (let m = startMidi; m <= endMidi; m++) {
+    const black = isBlack(m);
+    const el = document.createElement('div');
+    el.className = 'piano-key ' + (black ? 'black' : 'white');
+    el.dataset.midi = m;
+
+    const gameKey = inst ? inst.keys[m] : null;
+    const isOutside = mappedSet && !mappedSet.has(m);
+    const noneKey = !showFilter && GAME_INSTRUMENTS['none'].keys[m];
+
+    if (gameKey) {
+      el.style.display = 'flex';
+      el.style.flexDirection = 'column';
+      el.style.justifyContent = 'flex-end';
+      el.style.alignItems = 'center';
+      el.style.gap = '2px';
+      el.innerHTML = `<span style="font-weight:700;font-size:11px;margin-top:auto">${gameKey}</span><span style="font-size:7px;opacity:0.5;line-height:1">${midiToName(m)}</span>`;
+    } else if (isOutside) {
+      el.innerHTML = m % 12 === 0 ? `<span style="opacity:0.3">${midiToName(m)}</span>` : '';
+      el.style.opacity = '0.2';
+      el.style.filter = 'grayscale(1)';
+    } else if (noneKey) {
+      el.innerHTML = `<span style="font-size:10px;opacity:0.5">${noneKey}</span><br><span style="font-size:8px;opacity:0.4">${midiToName(m)}</span>`;
+    } else {
+      el.textContent = m % 12 === 0 ? midiToName(m) : (black ? '' : NOTE_NAMES[m % 12]);
+      el.style.opacity = '0.2';
+      el.style.filter = 'grayscale(1)';
+    }
+
+    el.addEventListener('pointerdown', e => { e.preventDefault(); pianoKeyDown(m, el); });
+    el.addEventListener('pointerup', () => pianoKeyUp(m, el));
+    el.addEventListener('pointerleave', () => pianoKeyUp(m, el));
+    pianoWrap.appendChild(el);
+  }
+}
+
+async function pianoKeyDown(midi, el) {
+  if (activeKeys.has(midi)) return;
+  await ensureAudio();
+  el.classList.add('active');
+  const freq = Tone.Frequency(midi, 'midi').toFrequency();
+  synth.triggerAttack(freq);
+  activeKeys.set(midi, el);
+}
+
+function pianoKeyUp(midi, el) {
+  if (!activeKeys.has(midi)) return;
+  el.classList.remove('active');
+  const freq = Tone.Frequency(midi, 'midi').toFrequency();
+  synth.triggerRelease(freq);
+  activeKeys.delete(midi);
+}
+
+document.getElementById('octave-select').onchange = buildPiano;
+document.getElementById('volume').oninput = e => {
+  if (synth) synth.volume.value = Tone.gainToDb(e.target.value / 100);
+};
+
+const KEY_MAP_WHITE = ['a','s','d','f','g','h','j','k','l',';',"'"];
+const KEY_MAP_BLACK = ['w','e',null,'t','y','u',null,'o','p'];
+const keyboardActive = new Map();
+
+function handlePianoKey(e, down) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.repeat) return;
+
+  const oct = parseInt(document.getElementById('octave-select').value);
+  const baseMidi = (oct + 1) * 12;
+  let midi = -1;
+  const k = e.key.toLowerCase();
+
+  const wi = KEY_MAP_WHITE.indexOf(k);
+  if (wi >= 0) {
+    const whites = [0,2,4,5,7,9,11,12,14,16,17];
+    if (wi < whites.length) midi = baseMidi + whites[wi];
+  }
+  const bi = KEY_MAP_BLACK.indexOf(k);
+  if (bi >= 0 && KEY_MAP_BLACK[bi] !== null) {
+    const blacks = [1,3,-1,6,8,10,-1,13,15];
+    if (blacks[bi] >= 0) midi = baseMidi + blacks[bi];
+  }
+
+  if (midi < 0) return;
+  e.preventDefault();
+
+  const el = pianoWrap.querySelector(`[data-midi="${midi}"]`);
+  if (down) {
+    if (!keyboardActive.has(k)) {
+      keyboardActive.set(k, midi);
+      if (el) pianoKeyDown(midi, el);
+    }
+  } else {
+    keyboardActive.delete(k);
+    if (el) pianoKeyUp(midi, el);
+  }
+}
+
+// MIDI Import
+document.getElementById('btn-import').onclick = () => document.getElementById('midi-input').click();
+document.getElementById('midi-input').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  parseMidi(new Uint8Array(buf));
+  e.target.value = '';
+};
+
+function parseMidi(data) {
+  let pos = 0;
+  function read(n) { let v = 0; for (let i = 0; i < n; i++) v = (v << 8) | data[pos++]; return v; }
+  function readVar() {
+    let v = 0;
+    for (let i = 0; i < 4; i++) {
+      const b = data[pos++];
+      v = (v << 7) | (b & 0x7f);
+      if (!(b & 0x80)) break;
+    }
+    return v;
+  }
+
+  if (read(4) !== 0x4d546864) { alert('Arquivo MIDI inválido'); return; }
+  read(4);
+  const format = read(2);
+  const numTracks = read(2);
+  const ppq = read(2);
+
+  notes = [];
+  selectedNotes.clear();
+  nextId = 1;
+  let importedBpm = 120;
+
+  for (let tr = 0; tr < numTracks; tr++) {
+    if (read(4) !== 0x4d54726b) { alert('Track chunk inválido'); return; }
+    const tlen = read(4);
+    const tend = pos + tlen;
+    let tick = 0;
+    let runningStatus = 0;
+    const onNotes = new Map();
+
+    while (pos < tend) {
+      const delta = readVar();
+      tick += delta;
+      let status = data[pos];
+      if (status & 0x80) { pos++; runningStatus = status; }
+      else { status = runningStatus; }
+
+      const type = status & 0xf0;
+      const ch = status & 0x0f;
+
+      if (type === 0x90) {
+        const note = data[pos++];
+        const vel = data[pos++];
+        if (vel > 0 && ch !== 9) {
+          onNotes.set(note + ch * 1000, { tick: Math.round(tick * PPQ / ppq), velocity: vel });
+        } else {
+          const key = note + ch * 1000;
+          const on = onNotes.get(key);
+          if (on) {
+            notes.push({ midi: note, start: Math.round(on.tick), duration: Math.round(tick * PPQ / ppq) - Math.round(on.tick), velocity: on.velocity, id: nextId++ });
+            onNotes.delete(key);
+          }
+        }
+      } else if (type === 0x80) {
+        const note = data[pos++]; pos++;
+        const key = note + ch * 1000;
+        const on = onNotes.get(key);
+        if (on) {
+          notes.push({ midi: note, start: Math.round(on.tick), duration: Math.round(tick * PPQ / ppq) - Math.round(on.tick), velocity: on.velocity, id: nextId++ });
+          onNotes.delete(key);
+        }
+      } else if (type === 0xa0) { pos += 2; }
+      else if (type === 0xb0) { pos += 2; }
+      else if (type === 0xc0) { pos += 1; }
+      else if (type === 0xd0) { pos += 1; }
+      else if (type === 0xe0) { pos += 2; }
+      else if (status === 0xff) {
+        const metaType = data[pos++];
+        const metaLen = readVar();
+        if (metaType === 0x51 && metaLen === 3) {
+          const uspq = (data[pos] << 16) | (data[pos + 1] << 8) | data[pos + 2];
+          importedBpm = Math.round(60000000 / uspq);
+        }
+        pos += metaLen;
+      } else if (status === 0xf0 || status === 0xf7) {
+        const slen = readVar();
+        pos += slen;
+      }
+    }
+    pos = tend;
+  }
+
+  document.getElementById('bpm').value = importedBpm;
+  bpm = importedBpm;
+
+  if (notes.length > 0) {
+    const maxTick = Math.max(...notes.map(n => n.start + n.duration));
+    totalTicks = Math.max(maxTick + PPQ * 4, DEFAULT_MEASURES * 4 * PPQ);
+  }
+
+  resize();
+
+  if (notes.length > 0) {
+    const minMidi = Math.min(...notes.map(n => n.midi));
+    const maxMidi = Math.max(...notes.map(n => n.midi));
+    const centerRow = midiToRow(Math.round((minMidi + maxMidi) / 2));
+    gridWrap.scrollTop = centerRow * NOTE_H - gridWrap.clientHeight / 2;
+  }
+}
+
+// MIDI Export
+document.getElementById('btn-export').onclick = () => {
+  if (notes.length === 0) return;
+  const blob = exportMidi();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'virtuoso-studio.mid';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+
+function exportMidi() {
+  const bpmVal = parseInt(document.getElementById('bpm').value) || 120;
+  const usPerBeat = Math.round(60000000 / bpmVal);
+  const sortedNotes = [...notes].sort((a, b) => a.start - b.start || a.midi - b.midi);
+  const events = [];
+
+  events.push({ tick: 0, data: [0xff, 0x51, 0x03, (usPerBeat >> 16) & 0xff, (usPerBeat >> 8) & 0xff, usPerBeat & 0xff] });
+
+  for (const n of sortedNotes) {
+    events.push({ tick: n.start, data: [0x90, n.midi, n.velocity] });
+    events.push({ tick: n.start + n.duration, data: [0x80, n.midi, 0] });
+  }
+
+  const maxTick = sortedNotes.length > 0 ? Math.max(...sortedNotes.map(n => n.start + n.duration)) : 0;
+  events.push({ tick: maxTick, data: [0xff, 0x2f, 0x00] });
+  events.sort((a, b) => a.tick - b.tick);
+
+  const trackBytes = [];
+  let lastTick = 0;
+  for (const ev of events) {
+    const delta = ev.tick - lastTick;
+    lastTick = ev.tick;
+    trackBytes.push(...encodeVarLen(delta), ...ev.data);
+  }
+
+  const fileBytes = [];
+  fileBytes.push(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, (PPQ >> 8) & 0xff, PPQ & 0xff);
+  fileBytes.push(0x4d, 0x54, 0x72, 0x6b);
+  const trkLen = trackBytes.length;
+  fileBytes.push((trkLen >> 24) & 0xff, (trkLen >> 16) & 0xff, (trkLen >> 8) & 0xff, trkLen & 0xff);
+  fileBytes.push(...trackBytes);
+
+  return new Blob([new Uint8Array(fileBytes)], { type: 'audio/midi' });
+}
+
+function encodeVarLen(v) {
+  if (v < 0) v = 0;
+  const bytes = [v & 0x7f];
+  v >>= 7;
+  while (v > 0) { bytes.unshift((v & 0x7f) | 0x80); v >>= 7; }
+  return bytes;
+}
+
+// Init
+buildPiano();
+window.addEventListener('resize', resize);
+resize();
+gridWrap.scrollTop = midiToRow(72) * NOTE_H - gridWrap.clientHeight / 2;
+
+const tutorialOverlay = document.getElementById('tutorial-overlay');
+const tutorialKey = 'virtuoso-studio-tutorial-seen';
+try { if (localStorage.getItem(tutorialKey)) tutorialOverlay.classList.add('hidden'); } catch {}
+document.getElementById('tutorial-close').onclick = () => {
+  tutorialOverlay.classList.add('hidden');
+  try { localStorage.setItem(tutorialKey, '1'); } catch {}
+};
+document.getElementById('btn-help').onclick = () => { tutorialOverlay.classList.remove('hidden'); };
+tutorialOverlay.addEventListener('click', e => {
+  if (e.target === tutorialOverlay) {
+    tutorialOverlay.classList.add('hidden');
+    try { localStorage.setItem(tutorialKey, '1'); } catch {}
+  }
+});
+</script>
+</body>
+</html>
