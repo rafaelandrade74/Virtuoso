@@ -298,6 +298,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
     <div class="sep"></div>
     <button id="btn-import">📂 Importar MIDI</button>
     <button id="btn-export">💾 Exportar MIDI</button>
+    <button id="btn-undo" title="Desfazer (Ctrl+Z)">↩ Desfazer</button>
     <button id="btn-clear">🗑 Limpar</button>
     <div class="sep"></div>
     <label>🎮
@@ -409,6 +410,10 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
       <h3>⌨️ Atalhos rápidos</h3>
       <table>
         <tr><td><kbd>Espaço</kbd></td><td>Play / Pause</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Desfazer</td></tr>
+        <tr><td><kbd>1</kbd></td><td>Ferramenta Desenhar</td></tr>
+        <tr><td><kbd>2</kbd></td><td>Ferramenta Apagar</td></tr>
+        <tr><td><kbd>3</kbd></td><td>Ferramenta Selecionar</td></tr>
         <tr><td><kbd>Del</kbd></td><td>Apagar notas selecionadas</td></tr>
         <tr><td><kbd>A</kbd>-<kbd>L</kbd></td><td>Tocar notas brancas</td></tr>
         <tr><td><kbd>W</kbd>-<kbd>P</kbd></td><td>Tocar notas pretas</td></tr>
@@ -431,6 +436,22 @@ const DEFAULT_MEASURES = 32;
 
 let notes = [];
 let nextId = 1;
+let undoStack = [];
+const MAX_UNDO = 50;
+
+function saveUndo() {
+  undoStack.push(JSON.stringify(notes));
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+}
+
+function undo() {
+  if (undoStack.length === 0) return;
+  const prev = JSON.parse(undoStack.pop());
+  notes = prev;
+  nextId = notes.length ? Math.max(...notes.map(n => n.id)) + 1 : 1;
+  selectedNotes.clear();
+  drawGrid();
+}
 let bpm = 120;
 let gridSnap = 8;
 let currentTool = 'draw';
@@ -752,6 +773,7 @@ gridCanvas.addEventListener('mousedown', e => {
   if (midi < MIN_MIDI || midi > MAX_MIDI) return;
 
   if (currentTool === 'draw') {
+    saveUndo();
     const snapSize = PPQ * 4 / gridSnap;
     const n = { midi, start: tick, duration: snapSize, velocity: 80, id: nextId++ };
     notes.push(n);
@@ -761,6 +783,7 @@ gridCanvas.addEventListener('mousedown', e => {
   } else if (currentTool === 'erase') {
     const hit = findNoteAt(mx, my);
     if (hit) {
+      saveUndo();
       playNotePreview(hit.midi, 0.15);
       notes = notes.filter(n => n.id !== hit.id);
       selectedNotes.delete(hit.id);
@@ -808,7 +831,15 @@ function findNoteAt(px, py) {
 
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+    e.preventDefault(); undo(); return;
+  }
+  const toolSelect = document.getElementById('tool-select');
+  if (e.key === '1') { toolSelect.value = 'draw'; toolSelect.dispatchEvent(new Event('change')); return; }
+  if (e.key === '2') { toolSelect.value = 'erase'; toolSelect.dispatchEvent(new Event('change')); return; }
+  if (e.key === '3') { toolSelect.value = 'select'; toolSelect.dispatchEvent(new Event('change')); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNotes.size > 0) {
+    saveUndo();
     notes = notes.filter(n => !selectedNotes.has(n.id));
     selectedNotes.clear();
     drawGrid();
@@ -986,7 +1017,9 @@ document.getElementById('tool-select').onchange = e => {
   currentTool = e.target.value;
   gridWrap.style.cursor = currentTool === 'draw' ? 'crosshair' : (currentTool === 'erase' ? 'not-allowed' : 'default');
 };
+document.getElementById('btn-undo').onclick = undo;
 document.getElementById('btn-clear').onclick = () => {
+  saveUndo();
   notes = []; selectedNotes.clear(); nextId = 1;
   try { localStorage.removeItem(AUTOSAVE_KEY); } catch {}
   drawGrid();
@@ -1146,6 +1179,7 @@ function hideSuggestion() { suggestionDiv.style.display = 'none'; suggestionTarg
 
 function applySuggestion() {
   if (!suggestionTarget) return;
+  saveUndo();
   const n = notes.find(n => n.id === suggestionTarget.noteId);
   if (n) { n.midi = suggestionTarget.nearestMidi; playNotePreview(n.midi, 0.25); drawGrid(); drawLabels(); }
   hideSuggestion();
@@ -1153,6 +1187,7 @@ function applySuggestion() {
 
 function applySuggestionAll() {
   if (!suggestionTarget) return;
+  saveUndo();
   const original = notes.find(n => n.id === suggestionTarget.noteId);
   if (!original) return;
   const origMidi = original.midi;
