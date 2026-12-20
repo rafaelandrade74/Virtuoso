@@ -1168,6 +1168,23 @@ function shiftSelectedNotes(semitones) {
   if (first) showNoteControls(first);
 }
 
+function shiftAllSamePitch(semitones) {
+  if (!suggestionTarget) return;
+  const ref = notes.find(n => n.id === suggestionTarget.noteId);
+  if (!ref) return;
+  const targetMidi = ref.midi;
+  saveUndo();
+  for (const n of notes) {
+    if (n.midi === targetMidi) {
+      const newMidi = n.midi + semitones;
+      if (newMidi >= MIN_MIDI && newMidi <= MAX_MIDI) n.midi = newMidi;
+    }
+  }
+  playNotePreview(ref.midi, 0.15);
+  drawGrid(); drawLabels();
+  showNoteControls(ref);
+}
+
 function showNoteControls(note) {
   suggestionTarget = { noteId: note.id };
   const outOfRange = !isNoteInLayout(note.midi);
@@ -1186,7 +1203,13 @@ function showNoteControls(note) {
     <button onclick="shiftSelectedNotes(1)" style="flex:1;background:var(--bg-panel);color:var(--text);border:1px solid var(--grid-beat);border-radius:5px;padding:6px;cursor:pointer;font-size:11px;font-weight:600" title="Subir 1 semitom (↑)">▲ +1</button>
     <button onclick="shiftSelectedNotes(12)" style="flex:1;background:var(--bg-panel);color:var(--text);border:1px solid var(--grid-beat);border-radius:5px;padding:6px;cursor:pointer;font-size:11px;font-weight:600" title="Subir 1 oitava">⬆ +8va</button>
   </div>`;
-  html += `<div style="color:var(--text-muted);font-size:10px;margin-bottom:4px">Atalho: ↑↓ = semitom | Shift+↑↓ = oitava</div>`;
+  const sameCount = notes.filter(n => n.midi === note.midi).length;
+  html += `<div style="display:flex;gap:6px;margin-bottom:6px">
+    <button onclick="shiftAllSamePitch(-1)" style="flex:1;background:#7c3aed;color:#fff;border:none;border-radius:5px;padding:6px;cursor:pointer;font-size:10px;font-weight:600" title="Descer toda a linha 1 semitom">▼ Linha -1</button>
+    <span style="display:flex;align-items:center;font-size:10px;color:var(--text-muted);white-space:nowrap">${sameCount} nota${sameCount>1?'s':''}</span>
+    <button onclick="shiftAllSamePitch(1)" style="flex:1;background:#7c3aed;color:#fff;border:none;border-radius:5px;padding:6px;cursor:pointer;font-size:10px;font-weight:600" title="Subir toda a linha 1 semitom">▲ Linha +1</button>
+  </div>`;
+  html += `<div style="color:var(--text-muted);font-size:10px;margin-bottom:4px">↑↓ = semitom | Shift+↑↓ = oitava</div>`;
 
   if (outOfRange && nearest !== null) {
     suggestionTarget.nearestMidi = nearest;
