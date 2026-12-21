@@ -5,6 +5,7 @@
 @using Virtuoso.UI.Services
 @inject AppState App
 @inject ISnackbar Snackbar
+@inject NavigationManager Nav
 
 <MudText Typo="Typo.h4" Class="mb-4">Biblioteca</MudText>
 
@@ -94,9 +95,17 @@ else
         Snackbar.Add($"{files.Count} arquivo(s) importado(s)", Severity.Success);
     }
 
-    private void PlayEntry(LibraryEntry entry) => App.Play(entry);
+    private void PlayEntry(LibraryEntry entry)
+    {
+        App.Load(entry);
+        Nav.NavigateTo("/player");
+    }
 
-    private void PlayAll() => App.PlayAll(_entries);
+    private void PlayAll()
+    {
+        App.LoadAll(_entries);
+        Nav.NavigateTo("/player");
+    }
 
     private void OnRowClick(TableRowClickEventArgs<LibraryEntry> args) => PlayEntry(args.Item!);
 

@@ -43,21 +43,19 @@ public class AppState : IDisposable
         NotifyStateChanged();
     }
 
-    public void Play(LibraryEntry entry)
+    public void Load(LibraryEntry entry)
     {
         CurrentEntry = entry;
         RecreateController();
         _controller!.CountdownSeconds = Settings.Player.StartDelaySeconds;
         _controller!.LoadPlaylist([entry.FilePath]);
-        _controller.Arm();
-        _controller.StartCountdown();
 
         entry.LastPlayedAt = DateTime.UtcNow;
         Library.Update(entry);
         NotifyStateChanged();
     }
 
-    public void PlayAll(IEnumerable<LibraryEntry> entries)
+    public void LoadAll(IEnumerable<LibraryEntry> entries)
     {
         var list = entries.ToList();
         if (list.Count == 0) return;
@@ -65,8 +63,6 @@ public class AppState : IDisposable
         RecreateController();
         _controller!.CountdownSeconds = Settings.Player.StartDelaySeconds;
         _controller!.LoadPlaylist(list.Select(e => e.FilePath).ToList());
-        _controller.Arm();
-        _controller.StartCountdown();
         NotifyStateChanged();
     }
 

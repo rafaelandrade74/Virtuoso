@@ -41,7 +41,7 @@ else
                 <MudIconButton Icon="@Icons.Material.Filled.SkipPrevious" Size="Size.Large"
                                OnClick="() => App.Controller!.Previous()" />
                 <MudFab Color="Color.Primary" StartIcon="@PlayPauseIcon" Size="Size.Large"
-                         OnClick="() => App.Controller!.TogglePlayPause()" />
+                         OnClick="OnPlayPause" />
                 <MudIconButton Icon="@Icons.Material.Filled.Stop" Size="Size.Large" Color="Color.Error"
                                OnClick="() => App.Controller!.Stop()" />
                 <MudIconButton Icon="@Icons.Material.Filled.SkipNext" Size="Size.Large"
@@ -101,6 +101,20 @@ else
         PlaybackState.Paused => "Pausado",
         _ => "—"
     };
+
+    private void OnPlayPause()
+    {
+        var ctrl = App.Controller!;
+        if (ctrl.State == PlaybackState.Idle)
+        {
+            ctrl.Arm();
+            ctrl.StartCountdown();
+        }
+        else
+        {
+            ctrl.TogglePlayPause();
+        }
+    }
 
     private static string FormatTime(TimeSpan t) => t.ToString(@"mm\:ss");
 
