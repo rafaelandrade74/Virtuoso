@@ -12,6 +12,33 @@
     <app>Carregando...</app>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script src="_content/Virtuoso.UI/js/studio-bridge.js"></script>
+    <script>
+        window.virtuosoPickFiles = function () {
+            return new Promise(function (resolve) {
+                var input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.mid,.midi';
+                input.multiple = true;
+                input.onchange = function () {
+                    var promises = [];
+                    for (var i = 0; i < input.files.length; i++) {
+                        (function (file) {
+                            promises.push(new Promise(function (res) {
+                                var reader = new FileReader();
+                                reader.onload = function () {
+                                    var base64 = reader.result.split(',')[1];
+                                    res({ name: file.name, base64: base64 });
+                                };
+                                reader.readAsDataURL(file);
+                            }));
+                        })(input.files[i]);
+                    }
+                    Promise.all(promises).then(resolve);
+                };
+                input.click();
+            });
+        };
+    </script>
     <script src="_framework/blazor.webview.js"></script>
 </body>
 </html>

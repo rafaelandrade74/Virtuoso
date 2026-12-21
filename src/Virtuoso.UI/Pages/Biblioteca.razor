@@ -6,17 +6,15 @@
 @inject AppState App
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <MudText Typo="Typo.h4" Class="mb-4">Biblioteca</MudText>
 
 <MudStack Row="true" Class="mb-4" Spacing="2">
-    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="OnFilesAdded" Accept=".mid,.midi">
-        <ActivatorContent>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">
-                Importar MIDI
-            </MudButton>
-        </ActivatorContent>
-    </MudFileUpload>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="ImportFiles">
+        Importar MIDI
+    </MudButton>
     @if (_entries.Count > 0)
     {
         <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PlayArrow"
@@ -68,19 +66,22 @@ else
         _entries = App.Library.Entries.ToList();
     }
 
-    private async Task OnFilesAdded(IReadOnlyList<IBrowserFile> files)
+    private async Task ImportFiles()
     {
+        var results = await JS.InvokeAsync<FileData[]>("virtuosoPickFiles");
+        if (results == null || results.Length == 0) return;
+
         var uploadDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Virtuoso", "midi");
         Directory.CreateDirectory(uploadDir);
 
-        foreach (var file in files)
+        int count = 0;
+        foreach (var file in results)
         {
             var dest = Path.Combine(uploadDir, file.Name);
-            await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-            await using var fs = File.Create(dest);
-            await stream.CopyToAsync(fs);
+            var bytes = Convert.FromBase64String(file.Base64);
+            await File.WriteAllBytesAsync(dest, bytes);
 
             if (App.Library.GetByPath(dest) == null)
             {
@@ -89,11 +90,14 @@ else
                     FilePath = dest,
                     DisplayName = Path.GetFileNameWithoutExtension(file.Name)
                 });
+                count++;
             }
         }
         _entries = App.Library.Entries.ToList();
-        Snackbar.Add($"{files.Count} arquivo(s) importado(s)", Severity.Success);
+        Snackbar.Add($"{count} arquivo(s) importado(s)", Severity.Success);
     }
+
+    public record FileData(string Name, string Base64);
 
     private void PlayEntry(LibraryEntry entry)
     {

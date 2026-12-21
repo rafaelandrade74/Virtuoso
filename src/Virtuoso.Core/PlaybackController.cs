@@ -151,10 +151,13 @@ public class PlaybackController : IDisposable
         var result = Transposer.AutoTranspose(notes, _midiToKey, _defaults.Transpose, _defaults.AccidentalPolicy);
         Log?.Invoke($"Transposição: {result.Semitones:+#;-#;0} semitons | {result.CoveragePercent:F1}% das notas aproveitadas");
 
+        Log?.Invoke($"Notas lidas: {notes.Count} | Após transposição: {result.Notes.Count} | Teclas mapeadas: {_midiToKey.Count}");
+
         _events = EventBuilder.Build(result.Notes, _midiToKey, _defaults);
         _eventIndex = 0;
         _pauseOffset = TimeSpan.Zero;
 
+        Log?.Invoke($"Eventos gerados: {_events.Count}");
         TotalDuration = _events.Count > 0 ? _events[^1].At : TimeSpan.Zero;
         TrackChanged?.Invoke();
     }

@@ -20,7 +20,7 @@ public class PlayerOptions
     public int TapDurationMs { get; set; } = 30;
     public double Speed { get; set; } = 1.0;
     public string Transpose { get; set; } = "auto";
-    public AccidentalPolicy AccidentalPolicy { get; set; } = AccidentalPolicy.Skip;
+    public AccidentalPolicy AccidentalPolicy { get; set; } = AccidentalPolicy.Nearest;
     public int ChordWindowMs { get; set; } = 15;
     public int StartDelaySeconds { get; set; } = 3;
     public int[] Tracks { get; set; } = [];
