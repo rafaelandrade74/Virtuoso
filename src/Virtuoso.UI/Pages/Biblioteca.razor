@@ -1,4 +1,109 @@
 @page "/"
+@using Virtuoso.Core
+@using Virtuoso.Core.Persistence
+@using Microsoft.AspNetCore.Components.Forms
+@using Virtuoso.UI.Services
+@inject AppState App
+@inject ISnackbar Snackbar
 
 <MudText Typo="Typo.h4" Class="mb-4">Biblioteca</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">Arraste arquivos MIDI aqui ou clique para importar.</MudText>
+
+<MudStack Row="true" Class="mb-4" Spacing="2">
+    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="OnFilesAdded" Accept=".mid,.midi">
+        <ActivatorContent>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">
+                Importar MIDI
+            </MudButton>
+        </ActivatorContent>
+    </MudFileUpload>
+    @if (_entries.Count > 0)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PlayArrow"
+                   OnClick="PlayAll">Tocar Todas</MudButton>
+    }
+</MudStack>
+
+@if (_entries.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">
+        Nenhum arquivo na biblioteca. Clique em "Importar MIDI" para adicionar.
+    </MudAlert>
+}
+else
+{
+    <MudTable Items="_entries" Hover="true" Dense="true" Striped="true" OnRowClick="OnRowClick" T="LibraryEntry">
+        <HeaderContent>
+            <MudTh>Nome</MudTh>
+            <MudTh>Arquivo</MudTh>
+            <MudTh>Adicionado</MudTh>
+            <MudTh>Último Play</MudTh>
+            <MudTh Style="width:100px">Ações</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Nome">
+                <MudIcon Icon="@Icons.Material.Filled.MusicNote" Size="Size.Small" Class="mr-1" />
+                @(context.DisplayName ?? Path.GetFileNameWithoutExtension(context.FilePath))
+            </MudTd>
+            <MudTd DataLabel="Arquivo">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@Path.GetFileName(context.FilePath)</MudText>
+            </MudTd>
+            <MudTd DataLabel="Adicionado">@context.AddedAt.ToLocalTime().ToString("dd/MM/yyyy")</MudTd>
+            <MudTd DataLabel="Último Play">@(context.LastPlayedAt?.ToLocalTime().ToString("dd/MM HH:mm") ?? "—")</MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" Color="Color.Primary"
+                               OnClick="() => PlayEntry(context)" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="() => RemoveEntry(context)" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<LibraryEntry> _entries = [];
+
+    protected override void OnInitialized()
+    {
+        _entries = App.Library.Entries.ToList();
+    }
+
+    private async Task OnFilesAdded(IReadOnlyList<IBrowserFile> files)
+    {
+        var uploadDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "Virtuoso", "midi");
+        Directory.CreateDirectory(uploadDir);
+
+        foreach (var file in files)
+        {
+            var dest = Path.Combine(uploadDir, file.Name);
+            await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            await using var fs = File.Create(dest);
+            await stream.CopyToAsync(fs);
+
+            if (App.Library.GetByPath(dest) == null)
+            {
+                App.Library.Add(new LibraryEntry
+                {
+                    FilePath = dest,
+                    DisplayName = Path.GetFileNameWithoutExtension(file.Name)
+                });
+            }
+        }
+        _entries = App.Library.Entries.ToList();
+        Snackbar.Add($"{files.Count} arquivo(s) importado(s)", Severity.Success);
+    }
+
+    private void PlayEntry(LibraryEntry entry) => App.Play(entry);
+
+    private void PlayAll() => App.PlayAll(_entries);
+
+    private void OnRowClick(TableRowClickEventArgs<LibraryEntry> args) => PlayEntry(args.Item!);
+
+    private void RemoveEntry(LibraryEntry entry)
+    {
+        App.Library.Remove(entry.FilePath);
+        _entries = App.Library.Entries.ToList();
+        Snackbar.Add("Removido da biblioteca", Severity.Info);
+    }
+}

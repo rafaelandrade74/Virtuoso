@@ -1,4 +1,11 @@
 @page "/studio"
 
 <MudText Typo="Typo.h4" Class="mb-4">Studio</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">O editor MIDI será carregado aqui via iframe.</MudText>
+
+<MudPaper Class="pa-0" Elevation="2" Style="height: calc(100vh - 160px); overflow: hidden;">
+    <iframe src="@StudioUrl" style="width:100%; height:100%; border:none;" />
+</MudPaper>
+
+@code {
+    private string StudioUrl => "https://rafaelandrade74.github.io/Virtuoso/";
+}

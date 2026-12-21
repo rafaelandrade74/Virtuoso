@@ -1,6 +1,7 @@
 using MudBlazor.Services;
 using Virtuoso.Core.Abstractions;
 using Virtuoso.Core;
+using Virtuoso.UI.Services;
 using Virtuoso.DevHost.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,6 +11,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddSingleton<IKeySender, FakeKeySender>();
+builder.Services.AddVirtuosoServices();
 
 var app = builder.Build();
 

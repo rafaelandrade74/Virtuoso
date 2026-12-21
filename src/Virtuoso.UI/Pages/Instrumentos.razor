@@ -1,4 +1,86 @@
 @page "/instruments"
+@using Virtuoso.Core.Configuration
+@using Virtuoso.UI.Services
+@inject AppState App
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
 
 <MudText Typo="Typo.h4" Class="mb-4">Instrumentos</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">Gerencie os layouts de teclas dos instrumentos do jogo.</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="AddInstrument" Class="mb-4">Novo Instrumento</MudButton>
+
+@if (App.Profiles.Instruments.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+        Nenhum instrumento configurado. Adicione um perfil com o mapeamento de teclas do jogo.
+    </MudAlert>
+}
+else
+{
+    <MudGrid>
+        @foreach (var inst in App.Profiles.Instruments)
+        {
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Elevation="2" Class="@(IsActive(inst) ? "mud-border-primary" : "")">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">@inst.Name</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@inst.Keys.Count teclas</MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            @if (IsActive(inst))
+                            {
+                                <MudChip T="string" Color="Color.Primary" Size="Size.Small">Ativo</MudChip>
+                            }
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Style="max-height:80px; overflow:auto;">
+                            @string.Join(", ", inst.Keys.Select(kv => $"{kv.Key}→{kv.Value}").Take(12))
+                            @(inst.Keys.Count > 12 ? $" +{inst.Keys.Count - 12}" : "")
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                   OnClick="() => Activate(inst)" Disabled="IsActive(inst)">Usar</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Default"
+                                   OnClick="() => EditInstrument(inst)">Editar</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Error"
+                                   OnClick="() => DeleteInstrument(inst)">Excluir</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private bool IsActive(InstrumentOptions inst) =>
+        inst.Name.Equals(App.ActiveInstrument.Name, StringComparison.OrdinalIgnoreCase);
+
+    private void Activate(InstrumentOptions inst)
+    {
+        App.SetInstrument(inst);
+        Snackbar.Add($"Instrumento ativo: {inst.Name}", Severity.Success);
+    }
+
+    private void AddInstrument()
+    {
+        var inst = new InstrumentOptions { Name = $"Instrumento {App.Profiles.Instruments.Count + 1}", Keys = new() };
+        App.Profiles.Add(inst);
+        StateHasChanged();
+    }
+
+    private void EditInstrument(InstrumentOptions inst)
+    {
+        Snackbar.Add("Editor de teclas em desenvolvimento", Severity.Info);
+    }
+
+    private void DeleteInstrument(InstrumentOptions inst)
+    {
+        App.Profiles.Remove(inst.Name);
+        Snackbar.Add($"{inst.Name} removido", Severity.Info);
+        StateHasChanged();
+    }
+}

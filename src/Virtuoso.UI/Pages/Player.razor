@@ -1,4 +1,112 @@
 @page "/player"
+@using Virtuoso.Core
+@using Virtuoso.Core.Models
+@using Virtuoso.UI.Services
+@inject AppState App
+@implements IDisposable
 
 <MudText Typo="Typo.h4" Class="mb-4">Player</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">Selecione uma música na Biblioteca para começar.</MudText>
+
+@if (App.Controller == null)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+        Selecione uma música na <MudLink Href="/">Biblioteca</MudLink> para começar.
+    </MudAlert>
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="2">
+        <MudStack Spacing="3">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.MusicNote" Size="Size.Large" Color="Color.Primary" />
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.h6">
+                        @(App.CurrentEntry?.DisplayName ?? Path.GetFileNameWithoutExtension(App.Controller.CurrentFile ?? "—"))
+                    </MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        @App.ActiveInstrument.Name · @StateLabel
+                    </MudText>
+                </MudStack>
+            </MudStack>
+
+            <MudStack Spacing="1">
+                <MudProgressLinear Value="@Progress" Max="100" Color="@ProgressColor" Rounded="true" Size="Size.Medium" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween">
+                    <MudText Typo="Typo.caption">@FormatTime(App.Controller.CurrentTime)</MudText>
+                    <MudText Typo="Typo.caption">@FormatTime(App.Controller.TotalDuration)</MudText>
+                </MudStack>
+            </MudStack>
+
+            <MudStack Row="true" Justify="Justify.Center" Spacing="2">
+                <MudIconButton Icon="@Icons.Material.Filled.SkipPrevious" Size="Size.Large"
+                               OnClick="() => App.Controller!.Previous()" />
+                <MudFab Color="Color.Primary" StartIcon="@PlayPauseIcon" Size="Size.Large"
+                         OnClick="() => App.Controller!.TogglePlayPause()" />
+                <MudIconButton Icon="@Icons.Material.Filled.Stop" Size="Size.Large" Color="Color.Error"
+                               OnClick="() => App.Controller!.Stop()" />
+                <MudIconButton Icon="@Icons.Material.Filled.SkipNext" Size="Size.Large"
+                               OnClick="() => App.Controller!.Next()" />
+            </MudStack>
+
+            <MudStack Row="true" Justify="Justify.Center" Spacing="4">
+                <MudCheckBox T="bool" Label="Loop" Value="App.Controller.Loop"
+                             ValueChanged="v => App.Controller!.Loop = v" Color="Color.Primary" />
+            </MudStack>
+        </MudStack>
+    </MudPaper>
+
+    @if (App.LastLog != null)
+    {
+        <MudPaper Class="pa-3" Elevation="1">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="mr-1" />
+                @App.LastLog
+            </MudText>
+        </MudPaper>
+    }
+}
+
+@code {
+    private System.Threading.Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        App.StateChanged += OnAppStateChanged;
+        _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 0, 200);
+    }
+
+    private void OnAppStateChanged() => InvokeAsync(StateHasChanged);
+
+    private double Progress => App.Controller?.TotalDuration.TotalSeconds > 0
+        ? App.Controller.CurrentTime.TotalSeconds / App.Controller.TotalDuration.TotalSeconds * 100
+        : 0;
+
+    private Color ProgressColor => App.Controller?.State switch
+    {
+        PlaybackState.Playing => Color.Primary,
+        PlaybackState.Paused => Color.Warning,
+        _ => Color.Default
+    };
+
+    private string PlayPauseIcon => App.Controller?.State == PlaybackState.Playing
+        ? Icons.Material.Filled.Pause
+        : Icons.Material.Filled.PlayArrow;
+
+    private string StateLabel => App.Controller?.State switch
+    {
+        PlaybackState.Idle => "Parado",
+        PlaybackState.Armed => "Armado",
+        PlaybackState.CountingDown => "Contagem...",
+        PlaybackState.Playing => "Tocando",
+        PlaybackState.Paused => "Pausado",
+        _ => "—"
+    };
+
+    private static string FormatTime(TimeSpan t) => t.ToString(@"mm\:ss");
+
+    public void Dispose()
+    {
+        App.StateChanged -= OnAppStateChanged;
+        _timer?.Dispose();
+    }
+}

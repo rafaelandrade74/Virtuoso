@@ -1,4 +1,95 @@
 @page "/settings"
+@using Virtuoso.Core.Configuration
+@using Virtuoso.UI.Services
+@inject AppState App
+@inject ISnackbar Snackbar
 
 <MudText Typo="Typo.h4" Class="mb-4">Configurações</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">Ajuste as opções gerais do Virtuoso.</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudPaper Class="pa-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-3">Player</MudText>
+
+            <MudSelect T="PlayMode" Label="Modo" @bind-Value="_player.Mode" Variant="Variant.Outlined" Class="mb-3">
+                <MudSelectItem Value="PlayMode.Tap">Tap (pressiona e solta)</MudSelectItem>
+                <MudSelectItem Value="PlayMode.Sustain">Sustain (mantém pressionado)</MudSelectItem>
+            </MudSelect>
+
+            <MudNumericField T="int" Label="Duração Tap (ms)" @bind-Value="_player.TapDurationMs"
+                             Variant="Variant.Outlined" Min="10" Max="500" Class="mb-3" />
+
+            <MudNumericField T="double" Label="Velocidade" @bind-Value="_player.Speed"
+                             Variant="Variant.Outlined" Min="0.1" Max="3.0" Step="0.1" Class="mb-3" />
+
+            <MudNumericField T="int" Label="Contagem regressiva (s)" @bind-Value="_player.StartDelaySeconds"
+                             Variant="Variant.Outlined" Min="0" Max="10" Class="mb-3" />
+
+            <MudNumericField T="int" Label="Janela de Acorde (ms)" @bind-Value="_player.ChordWindowMs"
+                             Variant="Variant.Outlined" Min="0" Max="100" Class="mb-3" />
+
+            <MudSelect T="AccidentalPolicy" Label="Política de Acidentes" @bind-Value="_player.AccidentalPolicy"
+                       Variant="Variant.Outlined" Class="mb-3">
+                <MudSelectItem Value="AccidentalPolicy.Skip">Pular (ignora notas sem tecla)</MudSelectItem>
+                <MudSelectItem Value="AccidentalPolicy.Nearest">Mais Próxima</MudSelectItem>
+            </MudSelect>
+
+            <MudCheckBox T="bool" Label="Modo DryRun (sem enviar teclas)" @bind-Value="_player.DryRun"
+                         Color="Color.Warning" />
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudPaper Class="pa-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-3">Hotkeys</MudText>
+
+            <MudTextField T="string" Label="Play/Pause" @bind-Value="_hotkeys.PlayPause"
+                          Variant="Variant.Outlined" Class="mb-3" />
+            <MudTextField T="string" Label="Parar" @bind-Value="_hotkeys.Stop"
+                          Variant="Variant.Outlined" Class="mb-3" />
+            <MudTextField T="string" Label="Próxima" @bind-Value="_hotkeys.Next"
+                          Variant="Variant.Outlined" Class="mb-3" />
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                   OnClick="SaveSettings">Salvar</MudButton>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private PlayerOptions _player = new();
+    private HotkeyOptions _hotkeys = new();
+
+    protected override void OnInitialized()
+    {
+        var src = App.Settings.Player;
+        _player = new PlayerOptions
+        {
+            Mode = src.Mode,
+            TapDurationMs = src.TapDurationMs,
+            Speed = src.Speed,
+            Transpose = src.Transpose,
+            AccidentalPolicy = src.AccidentalPolicy,
+            ChordWindowMs = src.ChordWindowMs,
+            StartDelaySeconds = src.StartDelaySeconds,
+            DryRun = src.DryRun
+        };
+
+        var hk = App.Settings.Hotkeys;
+        _hotkeys = new HotkeyOptions
+        {
+            PlayPause = hk.PlayPause,
+            Stop = hk.Stop,
+            Next = hk.Next
+        };
+    }
+
+    private void SaveSettings()
+    {
+        App.Settings.Save(_player);
+        App.Settings.Save(_hotkeys);
+        Snackbar.Add("Configurações salvas", Severity.Success);
+    }
+}
