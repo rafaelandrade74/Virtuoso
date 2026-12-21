@@ -1,0 +1,27 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Dense="true">
+        <MudText Typo="Typo.h6" Class="ml-2">♪ Virtuoso</MudText>
+        <MudSpacer />
+    </MudAppBar>
+
+    <MudDrawer Open="true" Variant="DrawerVariant.Mini" Elevation="1" OpenMiniOnHover="true">
+        <MudNavMenu>
+            <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.LibraryMusic">Biblioteca</MudNavLink>
+            <MudNavLink Href="/player" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.PlayCircle">Player</MudNavLink>
+            <MudNavLink Href="/studio" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Piano">Studio</MudNavLink>
+            <MudNavLink Href="/instruments" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.MusicNote">Instrumentos</MudNavLink>
+            <MudNavLink Href="/settings" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Settings">Configurações</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+
+    <MudMainContent Class="pt-14 px-4">
+        @Body
+    </MudMainContent>
+</MudLayout>

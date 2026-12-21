@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Virtuoso.Core\Virtuoso.Core.csproj" />
+    <ProjectReference Include="..\Virtuoso.Windows\Virtuoso.Windows.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
 
   <ItemGroup>

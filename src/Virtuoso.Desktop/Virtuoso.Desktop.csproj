@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Virtuoso.Desktop</RootNamespace>
+    <AssemblyName>Virtuoso</AssemblyName>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Virtuoso.Core\Virtuoso.Core.csproj" />
+    <ProjectReference Include="..\Virtuoso.Windows\Virtuoso.Windows.csproj" />
+    <ProjectReference Include="..\Virtuoso.UI\Virtuoso.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.*" />
+  </ItemGroup>
+
+</Project>
