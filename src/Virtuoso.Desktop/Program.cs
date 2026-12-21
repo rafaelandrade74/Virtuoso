@@ -3,6 +3,7 @@ using MudBlazor.Services;
 using Photino.Blazor;
 using Virtuoso.Core;
 using Virtuoso.Core.Abstractions;
+using Virtuoso.Core.Models;
 using Virtuoso.UI.Services;
 
 namespace Virtuoso.Desktop;
@@ -32,11 +33,38 @@ public static class Program
 
         var app = builder.Build();
 
+        if (OperatingSystem.IsWindows())
+            StartHotkeys(app.Services);
+
         app.MainWindow
             .SetTitle("Virtuoso")
             .SetSize(1280, 720)
             .SetUseOsDefaultSize(false);
 
         app.Run();
+    }
+
+    private static void StartHotkeys(IServiceProvider sp)
+    {
+        var appState = sp.GetRequiredService<AppState>();
+        var hotkeys = appState.Settings.Hotkeys;
+
+        var type = Type.GetType("Virtuoso.Windows.Win32HotkeySource, Virtuoso.Windows");
+        if (type == null) return;
+
+        var source = (IHotkeySource)Activator.CreateInstance(type, hotkeys.PlayPause, hotkeys.Stop, hotkeys.Next)!;
+        source.Pressed += cmd =>
+        {
+            var ctrl = appState.Controller;
+            if (ctrl == null) return;
+            switch (cmd)
+            {
+                case HotkeyCommand.PlayPause: ctrl.TogglePlayPause(); break;
+                case HotkeyCommand.Stop: ctrl.Stop(); break;
+                case HotkeyCommand.Next: ctrl.Next(); break;
+                case HotkeyCommand.Previous: ctrl.Previous(); break;
+            }
+        };
+        source.Start();
     }
 }

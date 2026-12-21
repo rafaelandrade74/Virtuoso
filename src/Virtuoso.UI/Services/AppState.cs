@@ -47,8 +47,10 @@ public class AppState : IDisposable
     {
         CurrentEntry = entry;
         RecreateController();
+        _controller!.CountdownSeconds = Settings.Player.StartDelaySeconds;
         _controller!.LoadPlaylist([entry.FilePath]);
-        _controller.Play();
+        _controller.Arm();
+        _controller.StartCountdown();
 
         entry.LastPlayedAt = DateTime.UtcNow;
         Library.Update(entry);
@@ -61,8 +63,10 @@ public class AppState : IDisposable
         if (list.Count == 0) return;
         CurrentEntry = list[0];
         RecreateController();
+        _controller!.CountdownSeconds = Settings.Player.StartDelaySeconds;
         _controller!.LoadPlaylist(list.Select(e => e.FilePath).ToList());
-        _controller.Play();
+        _controller.Arm();
+        _controller.StartCountdown();
         NotifyStateChanged();
     }
 
