@@ -1,11 +1,60 @@
 @page "/studio"
+@using Virtuoso.UI.Services
+@inject AppState App
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@implements IAsyncDisposable
 
-<MudText Typo="Typo.h4" Class="mb-4">Studio</MudText>
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2" Spacing="2">
+    <MudText Typo="Typo.h4">Studio</MudText>
+    <MudSpacer />
+    <MudChip T="string" Color="@(_studioReady ? Color.Success : Color.Default)" Size="Size.Small">
+        @(_studioReady ? "Conectado" : "Aguardando...")
+    </MudChip>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download"
+               OnClick="RequestNotes" Disabled="!_studioReady">Obter Notas</MudButton>
+</MudStack>
 
-<MudPaper Class="pa-0" Elevation="2" Style="height: calc(100vh - 160px); overflow: hidden;">
-    <iframe src="@StudioUrl" style="width:100%; height:100%; border:none;" />
+<MudPaper Class="pa-0" Elevation="2" Style="height: calc(100vh - 180px); overflow: hidden;">
+    <iframe id="studio-frame" src="_content/Virtuoso.UI/studio/index.html"
+            style="width:100%; height:100%; border:none;" />
 </MudPaper>
 
 @code {
-    private string StudioUrl => "https://rafaelandrade74.github.io/Virtuoso/";
+    private DotNetObjectReference<Studio>? _dotnetRef;
+    private bool _studioReady;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotnetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("StudioBridge.init", _dotnetRef, "studio-frame");
+        }
+    }
+
+    [JSInvokable]
+    public void OnStudioReady()
+    {
+        _studioReady = true;
+        InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void OnStudioData(string json)
+    {
+        Snackbar.Add("Notas recebidas do Studio", Severity.Success);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RequestNotes()
+    {
+        await JS.InvokeVoidAsync("StudioBridge.requestNotes");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("StudioBridge.dispose"); } catch { }
+        _dotnetRef?.Dispose();
+    }
 }
