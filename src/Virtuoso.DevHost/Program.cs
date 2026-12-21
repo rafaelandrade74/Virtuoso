@@ -11,6 +11,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddSingleton<IKeySender, FakeKeySender>();
+builder.Services.AddSingleton<IFilePicker, Virtuoso.DevHost.BrowserFilePicker>();
 builder.Services.AddVirtuosoServices();
 
 var app = builder.Build();

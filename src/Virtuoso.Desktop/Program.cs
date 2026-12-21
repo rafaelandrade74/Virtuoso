@@ -12,6 +12,7 @@ namespace Virtuoso.Desktop;
 public static class Program
 {
     private static Assembly? _winAssembly;
+    private static PhotinoFilePicker? _filePicker;
 
     [STAThread]
     public static void Main(string[] args)
@@ -34,10 +35,12 @@ public static class Program
             return new FakeKeySender();
         });
         builder.Services.AddVirtuosoServices();
+        builder.Services.AddSingleton<IFilePicker>(sp => _filePicker!);
 
         builder.RootComponents.Add<Virtuoso.UI.App>("app");
 
         var app = builder.Build();
+        _filePicker = new PhotinoFilePicker(app.MainWindow);
 
         if (_winAssembly != null)
             StartHotkeys(app.Services);
@@ -45,7 +48,8 @@ public static class Program
         app.MainWindow
             .SetTitle("Virtuoso")
             .SetSize(1280, 720)
-            .SetUseOsDefaultSize(false);
+            .SetUseOsDefaultSize(false)
+            .SetFileSystemAccessEnabled(true);
 
         app.Run();
     }
