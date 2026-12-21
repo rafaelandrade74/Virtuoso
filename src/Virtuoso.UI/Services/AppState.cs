@@ -34,12 +34,17 @@ public class AppState : IDisposable
             foreach (var inst in DefaultInstruments())
                 profiles.Add(inst);
         }
-        _activeInstrument = profiles.Instruments[0];
+
+        var savedName = settings.ActiveInstrumentName;
+        _activeInstrument = (savedName != null
+            ? profiles.Instruments.FirstOrDefault(i => i.Name == savedName)
+            : null) ?? profiles.Instruments[0];
     }
 
     public void SetInstrument(InstrumentOptions instrument)
     {
         _activeInstrument = instrument;
+        Settings.ActiveInstrumentName = instrument.Name;
         RecreateController();
         NotifyStateChanged();
     }
