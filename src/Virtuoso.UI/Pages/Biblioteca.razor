@@ -1,12 +1,12 @@
 @page "/"
 @using Virtuoso.Core
+@using Virtuoso.Core.Abstractions
 @using Virtuoso.Core.Persistence
-@using Microsoft.AspNetCore.Components.Forms
 @using Virtuoso.UI.Services
 @inject AppState App
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
+@inject IFilePicker FilePicker
 
 <MudText Typo="Typo.h4" Class="mb-4">Biblioteca</MudText>
 
@@ -68,36 +68,26 @@ else
 
     private async Task ImportFiles()
     {
-        var results = await JS.InvokeAsync<FileData[]>("virtuosoPickFiles");
-        if (results == null || results.Length == 0) return;
-
-        var uploadDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Virtuoso", "midi");
-        Directory.CreateDirectory(uploadDir);
+        var paths = await FilePicker.PickMidiFilesAsync();
+        if (paths.Length == 0) return;
 
         int count = 0;
-        foreach (var file in results)
+        foreach (var path in paths)
         {
-            var dest = Path.Combine(uploadDir, file.Name);
-            var bytes = Convert.FromBase64String(file.Base64);
-            await File.WriteAllBytesAsync(dest, bytes);
-
-            if (App.Library.GetByPath(dest) == null)
+            if (App.Library.GetByPath(path) == null)
             {
                 App.Library.Add(new LibraryEntry
                 {
-                    FilePath = dest,
-                    DisplayName = Path.GetFileNameWithoutExtension(file.Name)
+                    FilePath = path,
+                    DisplayName = Path.GetFileNameWithoutExtension(path)
                 });
                 count++;
             }
         }
         _entries = App.Library.Entries.ToList();
-        Snackbar.Add($"{count} arquivo(s) importado(s)", Severity.Success);
+        if (count > 0)
+            Snackbar.Add($"{count} arquivo(s) importado(s)", Severity.Success);
     }
-
-    public record FileData(string Name, string Base64);
 
     private void PlayEntry(LibraryEntry entry)
     {
