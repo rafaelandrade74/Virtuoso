@@ -4,5 +4,6 @@ public enum HotkeyCommand
 {
     PlayPause,
     Stop,
-    Next
+    Next,
+    Previous
 }

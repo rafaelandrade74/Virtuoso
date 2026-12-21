@@ -328,31 +328,15 @@ public static class Program
             cts.Cancel();
         };
 
+        controller.CountdownSeconds = playerOpts.StartDelaySeconds;
+        controller.PlaybackFinished += () => cts.Cancel();
+
         hotkeys.Pressed += cmd =>
         {
             switch (cmd)
             {
                 case HotkeyCommand.PlayPause:
-                    if (controller.State == PlaybackState.Idle)
-                    {
-                        System.Console.WriteLine($"  Iniciando em {playerOpts.StartDelaySeconds}s...");
-                        for (int i = playerOpts.StartDelaySeconds; i > 0; i--)
-                        {
-                            System.Console.Write($"\r  {i}... ");
-                            Thread.Sleep(1000);
-                        }
-                        System.Console.WriteLine("\r  Tocando!    ");
-                        _ = Task.Run(() => controller.Play(cts.Token));
-                    }
-                    else if (controller.State == PlaybackState.Playing)
-                    {
-                        controller.Pause();
-                    }
-                    else if (controller.State == PlaybackState.Paused)
-                    {
-                        controller.Resume();
-                        _ = Task.Run(() => controller.Play(cts.Token));
-                    }
+                    controller.TogglePlayPause();
                     break;
                 case HotkeyCommand.Stop:
                     controller.Stop();
@@ -360,6 +344,9 @@ public static class Program
                     break;
                 case HotkeyCommand.Next:
                     controller.Next();
+                    break;
+                case HotkeyCommand.Previous:
+                    controller.Previous();
                     break;
             }
         };
