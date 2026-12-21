@@ -1,12 +1,54 @@
 # Virtuoso
 
-Toca arquivos MIDI em um instrumento de jogo enviando teclas simuladas.
+Toca arquivos MIDI em instrumentos de jogo enviando teclas simuladas. App desktop cross-platform (Windows + Linux) com interface Blazor via Photino, editor de notas integrado (Studio) e suporte offline completo.
+
+## Estrutura do projeto
+
+```
+src/
+  Virtuoso.Core/        # Lógica principal: PlaybackController, MidiAnalyzer, KeyCatalog, persistência
+  Virtuoso.Windows/     # Win32 SendInput/GetAsyncKeyState (só compila no Windows)
+  Virtuoso.UI/          # Razor Class Library: páginas Blazor + MudBlazor + Studio offline
+  Virtuoso.Desktop/     # App desktop Photino.Blazor (cross-platform)
+  Virtuoso.DevHost/     # Blazor Server para desenvolvimento rápido
+  Virtuoso.Console/     # CLI legado
+tests/
+  Virtuoso.Core.Tests/  # 33 testes (xUnit)
+docs/
+  index.html            # Studio web (GitHub Pages)
+```
 
 ## Pré-requisitos
 
 - .NET 10 SDK
+- **Linux**: pacotes `libwebkit2gtk-4.0` e `libgtk-3` para o Photino
+- **Windows**: WebView2 Runtime (incluído no Windows 10+)
 
-## Uso rápido (Linux — modo DryRun)
+## Desktop (Photino)
+
+### Build para Windows (a partir do Linux)
+
+```bash
+dotnet publish src/Virtuoso.Desktop -c Release -r win-x64 --self-contained
+```
+
+### Build para Linux
+
+```bash
+dotnet publish src/Virtuoso.Desktop -c Release -r linux-x64 --self-contained
+```
+
+O executável estará em `src/Virtuoso.Desktop/bin/Release/net10.0/<rid>/publish/`.
+
+## DevHost (desenvolvimento)
+
+```bash
+dotnet run --project src/Virtuoso.DevHost
+```
+
+Abre no navegador em `https://localhost:5001`. Usa `FakeKeySender` (não envia teclas reais).
+
+## Console (legado)
 
 ```bash
 # Gerar o MIDI de exemplo
@@ -19,41 +61,46 @@ dotnet run --project src/Virtuoso.Console -- samples/brilha-brilha-estrelinha.mi
 dotnet run --project src/Virtuoso.Console -- --list samples/brilha-brilha-estrelinha.mid
 ```
 
-## Build para Windows
+## Configuração
 
-```bash
-dotnet publish src/Virtuoso.Console -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
-```
+Arquivos JSON salvos em `AppData/Virtuoso/` (Windows) ou `~/.local/share/Virtuoso/` (Linux):
 
-O executável `Virtuoso.exe` estará em `src/Virtuoso.Console/bin/Release/net10.0/win-x64/publish/`.
-Copie o `appsettings.json` para o mesmo diretório do `.exe`.
+- **settings.json**: modo de toque (Tap/Sustain), velocidade, transposição, hotkeys
+- **profiles.json**: perfis de instrumentos (mapeamento nota MIDI → tecla)
+- **library.json**: biblioteca de MIDIs importados
 
-## Configuração (`appsettings.json`)
+### Mapeando um instrumento
 
-O arquivo `appsettings.json` deve ficar ao lado do executável. Ele define:
+Cada perfil associa notas MIDI a teclas do teclado. Exemplo para flauta de 8 teclas:
 
-- **Player**: modo de toque (Tap/Sustain), velocidade, transposição, política de acidentes
-- **Hotkeys**: teclas para controlar a reprodução (Play/Pause, Stop, Próxima)
-- **Instrument**: mapeamento de notas MIDI para teclas do teclado
-
-### Mapeando outro instrumento
-
-Edite a seção `Instrument.Keys`. Cada entrada associa uma nota MIDI (ex: `C4`, `D#5`) a uma tecla do teclado (ex: `A`, `Q`, `F1`).
-
-Exemplo para um instrumento de 8 teclas:
 ```json
 {
-  "Instrument": {
-    "Name": "Flauta (8 teclas)",
-    "Keys": {
-      "C4": "A", "D4": "S", "E4": "D", "F4": "F",
-      "G4": "G", "A4": "H", "B4": "J", "C5": "K"
-    }
+  "Name": "Flauta (8 teclas)",
+  "Keys": {
+    "C4": "A", "D4": "S", "E4": "D", "F4": "F",
+    "G4": "G", "A4": "H", "B4": "J", "C5": "K"
   }
 }
 ```
 
-A transposição automática (`"Transpose": "auto"`) ajusta a melodia para encaixar no intervalo do instrumento.
+A transposição automática ajusta a melodia para encaixar no intervalo do instrumento.
+
+## Studio
+
+Editor visual de notas integrado ao app. Permite compor e editar melodias com piano virtual e exportar as notas para o player via postMessage bridge. Funciona 100% offline com samples do Salamander Grand Piano.
+
+Também disponível standalone em `docs/index.html` (GitHub Pages).
+
+## Hotkeys (durante reprodução)
+
+| Tecla | Ação           |
+|-------|----------------|
+| F9    | Play / Pause   |
+| F8    | Parar          |
+| F10   | Próxima música |
+| F7    | Música anterior|
+
+No Windows, as hotkeys funcionam mesmo com o jogo em foco (hook global).
 
 ## Testes
 
@@ -61,12 +108,4 @@ A transposição automática (`"Transpose": "auto"`) ajusta a melodia para encai
 dotnet test
 ```
 
-## Hotkeys durante a reprodução
-
-| Tecla | Ação |
-|-------|------|
-| F9    | Play / Pause |
-| F8    | Parar |
-| F10   | Próxima música |
-
-No Windows, as hotkeys funcionam mesmo com o jogo em foco. No Linux, use as teclas correspondentes no console.
+33 testes cobrindo PlaybackController, KeyCatalog, MidiAnalyzer e persistência.
