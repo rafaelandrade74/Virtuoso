@@ -2,6 +2,7 @@ namespace Virtuoso.Windows;
 
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Virtuoso.Core;
 using Virtuoso.Core.Abstractions;
 using Virtuoso.Core.Models;
 
@@ -55,12 +56,11 @@ public partial class Win32HotkeySource : IHotkeySource
         }
     }
 
-    private static int KeyToVk(string key) => key.ToUpperInvariant() switch
+    private static int KeyToVk(string key)
     {
-        "F1" => 0x70, "F2" => 0x71, "F3" => 0x72, "F4" => 0x73, "F5" => 0x74,
-        "F6" => 0x75, "F7" => 0x76, "F8" => 0x77, "F9" => 0x78, "F10" => 0x79,
-        "F11" => 0x7A, "F12" => 0x7B,
-        _ when key.Length == 1 && char.IsAsciiLetterUpper(key[0]) => key[0],
-        _ => throw new ArgumentException($"Hotkey não suportada: {key}")
-    };
+        var entry = KeyCatalog.Get(key);
+        if (entry != null)
+            return entry.VirtualKey;
+        throw new ArgumentException($"Hotkey não suportada: {key}");
+    }
 }
