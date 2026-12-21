@@ -15,6 +15,7 @@ public class AppState : IDisposable
 
     private PlaybackController? _controller;
     private InstrumentOptions _activeInstrument;
+    private List<LibraryEntry> _playlistEntries = [];
 
     public PlaybackController? Controller => _controller;
     public InstrumentOptions ActiveInstrument => _activeInstrument;
@@ -45,6 +46,7 @@ public class AppState : IDisposable
 
     public void Load(LibraryEntry entry)
     {
+        _playlistEntries = [entry];
         CurrentEntry = entry;
         RecreateController();
         _controller!.CountdownSeconds = Settings.Player.StartDelaySeconds;
@@ -57,12 +59,12 @@ public class AppState : IDisposable
 
     public void LoadAll(IEnumerable<LibraryEntry> entries)
     {
-        var list = entries.ToList();
-        if (list.Count == 0) return;
-        CurrentEntry = list[0];
+        _playlistEntries = entries.ToList();
+        if (_playlistEntries.Count == 0) return;
+        CurrentEntry = _playlistEntries[0];
         RecreateController();
         _controller!.CountdownSeconds = Settings.Player.StartDelaySeconds;
-        _controller!.LoadPlaylist(list.Select(e => e.FilePath).ToList());
+        _controller!.LoadPlaylist(_playlistEntries.Select(e => e.FilePath).ToList());
         NotifyStateChanged();
     }
 
@@ -71,7 +73,17 @@ public class AppState : IDisposable
         _controller?.Dispose();
         _controller = new PlaybackController(_keySender, Settings.Player, _activeInstrument);
         _controller.StateChanged += _ => NotifyStateChanged();
-        _controller.TrackChanged += () => NotifyStateChanged();
+        _controller.TrackChanged += () =>
+        {
+            var file = _controller.CurrentFile;
+            if (file != null)
+            {
+                var entry = _playlistEntries.FirstOrDefault(e => e.FilePath == file);
+                if (entry != null)
+                    CurrentEntry = entry;
+            }
+            NotifyStateChanged();
+        };
         _controller.PositionChanged += _ => NotifyStateChanged();
         _controller.Log += msg => LastLog = msg;
     }

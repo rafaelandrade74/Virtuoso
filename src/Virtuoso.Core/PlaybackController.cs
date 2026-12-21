@@ -311,18 +311,17 @@ public class PlaybackController : IDisposable
         if (_currentTrackIndex + 1 < _playlist.Count)
         {
             LoadTrack(_currentTrackIndex + 1);
-            State = PlaybackState.Idle;
             Log?.Invoke("Próxima música.");
+            BeginPlayback();
         }
         else if (Loop && _playlist.Count > 0)
         {
             LoadTrack(0);
-            State = PlaybackState.Idle;
             Log?.Invoke("Reiniciando playlist (loop)...");
+            BeginPlayback();
         }
         else
         {
-            LoadTrack(0);
             State = PlaybackState.Idle;
             Log?.Invoke("Fim da playlist.");
             PlaybackFinished?.Invoke();
